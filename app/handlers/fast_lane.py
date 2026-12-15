@@ -7,8 +7,10 @@ import re
 
 from app.core.intent_parser import strip_wake_word
 from app.core.models import IntentType, ParsedIntent
+from app.handlers.task_handler import parse_simple_reminder
 
 FAST_LANE_INTENTS = frozenset({
+    IntentType.ADD_TASK,
     IntentType.ADD_SHOPPING_ITEM,
     IntentType.GET_SHOPPING_LIST,
     IntentType.GET_MEAL_PLAN,
@@ -64,6 +66,8 @@ def is_fast_lane(parsed: ParsedIntent, query: str) -> bool:
             if parsed.parameters.get("follow_up") is True:
                 return True  # « et demain ? » après une question de menu : relance datée déjà vérifiée
             return not _ACTION.search(text) and not _MEAL_BEYOND_ONE_SLOT.search(text)
+        case IntentType.ADD_TASK:
+            return parse_simple_reminder(text) is not None
         case IntentType.CLEAR_SHOPPING_LIST:
             return bool(_PLAIN_CLEAR.match(text))
         case _:

@@ -35,6 +35,7 @@ from app.handlers.assistant_handler import handle_assistant_intent
 from app.handlers.agent_handler import handle_agent_turn, handle_agent_undo, routes_to_agent, routes_to_agent_undo
 from app.handlers.rayon_question_handler import handle_rayon_reply, is_idle_reply
 from app.handlers.meal_follow_up import parse_meal_follow_up, remember_meal_question
+from app.handlers.task_handler import handle_simple_reminder
 
 
 
@@ -204,6 +205,9 @@ async def interact(
             connector=connector,
             sport_connector=sport_connector,
         )
+
+    if handled is None:
+        handled = await handle_simple_reminder(parsed, request.query, session_ctx, session_id)
 
     if handled is None:
         handled = await handle_assistant_intent(
