@@ -3,6 +3,8 @@ import { speak, cancelSpeaking } from "../tts.js";
 import { initTtsStop } from "../tts_stop.js";
 import { canDeepen, DEEPEN_QUERY, deepenContext } from "../expert_reply.js";
 import { showUndoToast, hideUndoToast } from "../undo_bar.js";
+import { trophyToast } from "../trophy_toast.js";
+import { openTrophies } from "./sport/trophies_view.js";
 import {
   postInteract,
   postInteractAudio,
@@ -239,6 +241,16 @@ export function startNewThread() {
   }
 }
 
+// Trophée débloqué pendant ce tour : toast avec un raccourci vers la feuille Trophées.
+function handleTrophyToast(data) {
+  const toast = trophyToast(data);
+  if (!toast) return;
+  showToastSuccess(toast.message, toast.title, {
+    duration: 8000,
+    action: { label: "Voir", onClick: () => openTrophies() },
+  });
+}
+
 function handleUndoToast(data) {
   if (!data) return;
   const d = data.data || {};
@@ -299,6 +311,7 @@ export async function sendInteraction(text, extraContext = null) {
     appendAssistantMessage(data.spoken_response, deepenOption(data));
     speak(data.spoken_response);
     handleUndoToast(data);
+    handleTrophyToast(data);
 
     // Notification globale pour rafraîchir les vues métiers si une séance sport a été touchée
     const it = data.intent ? (data.intent.intent || "") : "";
@@ -365,6 +378,7 @@ export async function sendAudioInteraction(audioBlob) {
     appendAssistantMessage(data.spoken_response, deepenOption(data));
     speak(data.spoken_response);
     handleUndoToast(data);
+    handleTrophyToast(data);
 
     const it = data.intent ? (data.intent.intent || "") : "";
     if (it.includes("sport") || (data.data && data.data.session)) {
@@ -402,6 +416,7 @@ export function handleOfflineSyncedResponse(item, data) {
   appendAssistantMessage(synMsg);
   speak(data.spoken_response);
   handleUndoToast(data);
+  handleTrophyToast(data);
 
   const it = data.intent ? (data.intent.intent || "") : "";
   if (it.includes("sport") || (data.data && data.data.session)) {

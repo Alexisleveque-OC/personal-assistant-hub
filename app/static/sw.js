@@ -1,4 +1,4 @@
-const CACHE_NAME = "pah-pwa-cache-v59";
+const CACHE_NAME = "pah-pwa-cache-v60";
 const ASSETS_TO_CACHE = [
   "/app",
   "/static/styles/hub.css",
@@ -22,6 +22,7 @@ const ASSETS_TO_CACHE = [
   "/static/js/api/tasks.js",
   "/static/js/api/budget.js",
   "/static/js/toast.js",
+  "/static/js/trophy_toast.js",
   "/static/js/tts.js",
   "/static/js/mic_capture.js",
   "/static/js/wake_word.js",
