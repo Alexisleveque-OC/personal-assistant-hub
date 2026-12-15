@@ -82,7 +82,7 @@ def strip_wake_word(text: str) -> str:
 
 
 _ADD_REST = r"(?:tu\s+peux\s+|peux[- ]tu\s+)?(?:ajoute[rsz]?|rajoute[rsz]?|mets|mettre)\s+(?:tout\s+)?le\s+reste(?:\s+(?:[àa]|sur|dans)\s+(?:la\s+|ma\s+)?liste(?:\s+de\s+courses?)?)?"
-_HAVE = r"j['’]\s?ai\s+d[ée]j[àa]\s+(?P<have>.+?)"
+_HAVE = r"j['’]\s?ai\s+(?:d[ée]j[àa]\s+)?(?P<have>.+?)"
 _ALREADY_HAVE_ADD_REST = re.compile(rf"^{_HAVE}\s*[,;.]?\s+{_ADD_REST}\s*[?!.]*$", re.IGNORECASE)
 _ADD_REST_ALREADY_HAVE = re.compile(rf"^{_ADD_REST}\s*[,;.]?\s+{_HAVE}\s*[?!.]*$", re.IGNORECASE)
 
@@ -282,7 +282,7 @@ class IntentParser:
         if (context or {}).get("last_recipe"):
             already_match = _ALREADY_HAVE_ADD_REST.match(command_cleaned) or _ADD_REST_ALREADY_HAVE.match(command_cleaned)
             if already_match:
-                exclude_val = re.sub(r"^(?:le|la|les|l'|du|de\s+la|des|un|une|d')\s*", "", already_match.group("have").strip()).strip()
+                exclude_val = re.sub(r"^(?:(?:les|le|la|du|de\s+la|des|une|un)\s+|[ld]['’]\s*)", "", already_match.group("have").strip()).strip()
                 return ParsedIntent(
                     intent=IntentType.ADD_RECIPE_INGREDIENTS,
                     confidence=0.95,

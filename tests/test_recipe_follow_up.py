@@ -27,6 +27,8 @@ def test_ingredients_of_the_recipe_just_mentioned(query):
     ("j'ai déjà du beurre, ajoute le reste", "beurre"),
     ("J'ai déjà le beurre et le lait. Rajoute le reste à la liste de courses.", "beurre et le lait"),
     ("Ajoute le reste, j'ai déjà le beurre et le lait", "beurre et le lait"),
+    ("ok j'ai pomme de terre, ajoute le reste", "pomme de terre"),
+    ("Ok, j'ai les pommes de terre, tu peux ajouter le reste ?", "pommes de terre"),
 ])
 def test_add_the_rest_except_what_i_already_have(query, exclude):
     parsed = parser.parse(query, context=dict(CTX))

@@ -428,6 +428,10 @@ class MealsShoppingConnector(BaseConnector):
         self._recipes_cache = recipes
         return self._recipes_cache
 
+    def get_all_recipes(self) -> List[Recipe]:
+        """Carnet complet (recettes standard et festives), depuis le cache."""
+        return self._get_all_recipes()
+
     def get_recipe_ingredients(self, recipe_name: str) -> Optional[Recipe]:
         """Recherche une recette et ses ingrédients dans le catalogue en cache avec tolérance maximale."""
         query_norm = self._normalize(recipe_name)

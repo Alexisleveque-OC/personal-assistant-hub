@@ -15,12 +15,15 @@ from app.connectors.sheets.meals_connector import (
 from app.connectors.sheets.models import WaitingListItem
 from app.core.agent.tools.meals_models import (
     AddShoppingItemsArgs,
+    Cookbook,
+    CookbookRecipe,
     CheckShoppingItemsArgs,
     ClearMealArgs,
     ClearBoughtArgs,
     GetMealPlanArgs,
     GetRecipeArgs,
     GetShoppingListArgs,
+    ListRecipesArgs,
     MealDay,
     MealPlanView,
     MealCleared,
@@ -272,6 +275,12 @@ class MealsTools:
         if recipe is None:
             raise MealsToolError(f"Recette « {args.nom} » introuvable dans le carnet de recettes.")
         return RecipeView(nom=recipe.name, ingredients=recipe.ingredients)
+
+    def list_recipes(self, _: ListRecipesArgs) -> Cookbook:
+        return Cookbook(recettes=[
+            CookbookRecipe(nom=r.name, categorie=r.category or None, ingredients=r.ingredients)
+            for r in self.connector.get_all_recipes()
+        ])
 
     # --- Annulation ---------------------------------------------------------------------------------------------
 

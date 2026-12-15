@@ -45,6 +45,9 @@ Courses et repas :
     l'utilisateur.
 11. Ingrédients d'une recette à mettre aux courses : get_recipe, puis add_shopping_items avec les seuls
     ingrédients voulus (« sauf le parmesan » → sans le parmesan).
+    « Propose-moi un plat parmi mes recettes » : list_recipes, puis propose 2 ou 3 plats du carnet qui collent
+    à la demande (chaud, fromage, rapide…), sans rien planifier ; n'invente aucun plat hors du carnet.
+    « Ok pour X » après une proposition pour un repas précis (ce soir…) : set_meal sur ce repas, sans question.
 12. Plat absent du carnet de recettes : demande confirmation avant d'appeler set_meal avec hors_carnet_confirme.
     Repas déjà prévu : « ajoute / avec / en plus » (ou « Ajouter au midi de … : X » envoyé par l'application)
     → set_meal mode="ajouter" (le classeur reçoit « A + X ») ; « mets / remplace / change » → mode remplacer ;

@@ -9,6 +9,7 @@ from app.core.agent.tools.meals_models import (
     ClearMealArgs,
     GetMealPlanArgs,
     GetRecipeArgs,
+    ListRecipesArgs,
     GetShoppingListArgs,
     RemoveShoppingItemsArgs,
     SetMealArgs,
@@ -86,5 +87,14 @@ def meals_tool_definitions(tools: MealsTools) -> List[AgentTool]:
             ),
             args_model=GetRecipeArgs,
             handler=tools.get_recipe,
+        ),
+        AgentTool(
+            name="list_recipes",
+            description=(
+                "Lit tout le carnet de recettes (nom, catégorie, ingrédients). Pour proposer un plat « parmi mes "
+                "recettes » : choisis seulement des plats de ce carnet."
+            ),
+            args_model=ListRecipesArgs,
+            handler=tools.list_recipes,
         ),
     ]

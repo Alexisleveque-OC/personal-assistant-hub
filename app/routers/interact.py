@@ -6,6 +6,7 @@ from typing import Any, Dict, Optional
 
 from fastapi import APIRouter, Depends, BackgroundTasks, File, UploadFile, Form, HTTPException, status, Query
 
+from app.config import settings
 from app.core.security import verify_api_key
 from app.core.models import (
     InteractionRequest,
@@ -242,13 +243,17 @@ async def interact(
 
     spoken, data = handled
     remember_meal_question(session_ctx, parsed)
-    # Ingrédients d'une recette ajoutés par le flux regex : même annulation que les courses (« annule ça »).
+    # Ingrédients d'une recette ajoutés par le flux regex : annulables par « annule ça ».
     added_from_recipe = [it["item"] for it in (data.get("added_items") or []) if isinstance(it, dict) and it.get("item")]
+    # Mode agent : journal seul, pour que « annule ça » répété remonte aussi les actions de l'agent d'avant.
     if parsed.intent == IntentType.ADD_RECIPE_INGREDIENTS and added_from_recipe:
-        session_ctx["last_undoable_action"] = {"type": "add_shopping_item", "items": added_from_recipe}
         data["undo_batch_id"] = UndoJournal(get_database_manager()).record(
             session_id, [ShoppingAddedUndo(items=added_from_recipe)],
         )
+        if settings.nlu_mode == "agent":
+            session_ctx.pop("last_undoable_action", None)
+        else:
+            session_ctx["last_undoable_action"] = {"type": "add_shopping_item", "items": added_from_recipe}
 
     new_trophies = trophy_watch.newly_unlocked()
     if new_trophies:

@@ -67,3 +67,11 @@ def test_prompt_plans_a_session_with_a_goal_and_validates_the_planned_one():
     # « J'ai fini ma séance : RPE 7 » avec une séance prévue ce jour-là : on la passe à Réalisé, sans doublon
     assert "statut Réalisé" in rules and "n'en crée pas une autre" in rules
     assert "« Remarque : … » va telle quelle dans remarques" in rules
+
+
+def test_prompt_proposes_dishes_from_the_cookbook_and_plans_the_accepted_one():
+    rules = build_system_prompt(date(2026, 12, 15), []).split("Aujourd'hui :")[0]
+    # « Propose-moi un repas chaud parmi mes recettes, avec du fromage » : choix dans le carnet, sans rien écrire
+    assert "list_recipes" in rules and "sans rien planifier" in rules
+    # « Ok pour une tartiflette ! » après une proposition pour ce soir : set_meal sur ce repas, sans question
+    assert "« Ok pour X »" in rules and "sans question" in rules

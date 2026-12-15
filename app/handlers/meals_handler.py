@@ -65,16 +65,14 @@ async def handle_meals_intent(
                             date_display = resolved_d.strftime("%d/%m/%Y")
                             prefix = f"Pour le {date_display}"
 
-                        if period == "midi":
-                            dish = plan.lunch or "rien de planifié"
-                            spoken = f"{prefix}, vous avez prévu : {dish}."
-                            if plan.lunch:
-                                session_ctx["last_recipe"] = plan.lunch
-                        elif period == "soir":
-                            dish = plan.dinner or "rien de planifié"
-                            spoken = f"{prefix}, vous avez prévu : {dish}."
-                            if plan.dinner:
-                                session_ctx["last_recipe"] = plan.dinner
+                        if period in ("midi", "soir"):
+                            dish = plan.lunch if period == "midi" else plan.dinner
+                            if dish:
+                                spoken = f"{prefix}, vous avez prévu : {dish}."
+                                session_ctx["last_recipe"] = dish
+                            else:
+                                # « Ce soir, rien de prévu » : plus naturel à l'oral que « prévu : rien de planifié ».
+                                spoken = f"{prefix}, rien de prévu pour l'instant."
                         else:
                             if plan.lunch and plan.dinner:
                                 spoken = f"{prefix}, vous avez prévu : à midi {plan.lunch}, et ce soir {plan.dinner}."
