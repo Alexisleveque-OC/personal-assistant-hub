@@ -34,6 +34,7 @@ from app.handlers.undo_handler import handle_undo_intent
 from app.handlers.assistant_handler import handle_assistant_intent
 from app.handlers.agent_handler import handle_agent_turn, handle_agent_undo, routes_to_agent, routes_to_agent_undo
 from app.handlers.rayon_question_handler import handle_rayon_reply, is_idle_reply
+from app.handlers.meal_follow_up import parse_meal_follow_up, remember_meal_question
 
 
 
@@ -124,6 +125,9 @@ async def interact(
 
     # 1. Analyse locale déterministe
     parsed = intent_parser.parse(normalized_query, context=session_ctx)
+    if parsed.intent == IntentType.UNKNOWN:
+        # « Et demain ? » juste après une question sur le menu : relance comprise sans LLM.
+        parsed = parse_meal_follow_up(normalized_query, session_ctx) or parsed
 
     handled = None
     awaiting_agent_reply = session_ctx.pop("agent_awaiting_reply", False)
@@ -230,6 +234,7 @@ async def interact(
             )
 
     spoken, data = handled
+    remember_meal_question(session_ctx, parsed)
     if rayon_reply is not None:
         # Réponse sans rapport : articles mis de côté (rayon à trier), puis la nouvelle demande a été traitée.
         spoken = f"{rayon_reply.spoken} {spoken}"

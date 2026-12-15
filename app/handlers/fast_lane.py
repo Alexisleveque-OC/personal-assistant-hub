@@ -61,6 +61,8 @@ def is_fast_lane(parsed: ParsedIntent, query: str) -> bool:
         case IntentType.GET_SHOPPING_LIST:
             return not _ACTION.search(text) and not _MEMBERSHIP_QUESTION.search(text)
         case IntentType.GET_MEAL_PLAN:
+            if parsed.parameters.get("follow_up") is True:
+                return True  # « et demain ? » après une question de menu : relance datée déjà vérifiée
             return not _ACTION.search(text) and not _MEAL_BEYOND_ONE_SLOT.search(text)
         case IntentType.CLEAR_SHOPPING_LIST:
             return bool(_PLAIN_CLEAR.match(text))
