@@ -1,0 +1,113 @@
+name: Preview Deployment
+
+# Déploie chaque Pull Request sur Cloud Run SANS trafic, sous une URL dédiée (tag pr-<numéro>),
+# pour tester depuis le téléphone avant de merger. La production n'est pas touchée.
+# Le tag est retiré à la fermeture de la PR.
+
+on:
+  pull_request:
+    branches: [ main ]
+    types: [ opened, synchronize, reopened, closed ]
+
+concurrency:
+  group: preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  SERVICE: personal-assistant-hub
+  TAG: pr-${{ github.event.pull_request.number }}
+
+jobs:
+  test:
+    name: Run Automated Tests
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - run: pytest -q
+
+  deploy-preview:
+    name: Deploy preview revision
+    needs: test
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Deploy to Cloud Run (no traffic)
+        env:
+          GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+          GCP_REGION: ${{ secrets.GCP_REGION }}
+          API_KEY: ${{ secrets.API_KEY }}
+          SHEET_ID: ${{ secrets.SPREADSHEET_MEALS_SHOPPING_ID }}
+          GSA_INFO: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_INFO }}
+        run: |
+          GSA_B64=$(python3 -c "import os, base64; print(base64.b64encode(os.environ.get('GSA_INFO', '').encode('utf-8')).decode('utf-8'))")
+          ENV_VARS="API_KEY=${API_KEY},SPREADSHEET_MEALS_SHOPPING_ID=${SHEET_ID}"
+          if [ -n "$GSA_B64" ]; then
+            ENV_VARS="${ENV_VARS},GOOGLE_SERVICE_ACCOUNT_INFO=${GSA_B64}"
+          fi
+
+          gcloud run deploy "$SERVICE" \
+            --source . \
+            --project "$GCP_PROJECT_ID" \
+            --region "${GCP_REGION:-europe-west1}" \
+            --platform managed \
+            --allow-unauthenticated \
+            --port 8000 \
+            --quiet \
+            --no-traffic \
+            --tag "$TAG" \
+            --set-env-vars "$ENV_VARS"
+
+          URL=$(gcloud run services describe "$SERVICE" \
+            --project "$GCP_PROJECT_ID" \
+            --region "${GCP_REGION:-europe-west1}" \
+            --format=json \
+            | python3 -c "import json, os, sys; t = json.load(sys.stdin)['status'].get('traffic', []); print(next(x['url'] for x in t if x.get('tag') == os.environ['TAG']))")
+          echo "PREVIEW_URL=$URL" >> "$GITHUB_ENV"
+
+      - name: Comment preview URL on the PR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh pr comment "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" \
+            --edit-last --create-if-none \
+            --body "🔎 Preview prête pour \`${{ github.event.pull_request.head.sha }}\` : ${PREVIEW_URL}
+
+          ⚠️ Mêmes Google Sheets que la production : toute écriture modifie les vraies données."
+
+  cleanup-preview:
+    name: Remove preview tag
+    if: github.event.action == 'closed'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Remove tag
+        env:
+          GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+          GCP_REGION: ${{ secrets.GCP_REGION }}
+        run: |
+          gcloud run services update-traffic "$SERVICE" \
+            --project "$GCP_PROJECT_ID" \
+            --region "${GCP_REGION:-europe-west1}" \
+            --remove-tags "$TAG" \
+            --quiet
