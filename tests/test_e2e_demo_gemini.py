@@ -30,7 +30,7 @@ from tests.meals_fakes import planned_meals, waiting_rows
 
 SPORT = next(s for s in SCENARIOS if s.id == "sport")
 MEAL = next(s for s in SCENARIOS if s.id == "repas")
-PROGRAMME = "20 min d'échauffement, 6 × 1 000 m à 4:50/km (récup 2 min), 10 min de retour au calme"
+PROGRAMME = "10 min d'échauffement, 10 km en aisance à 6:00/km, 5 min de retour au calme"
 
 
 class DemoLLM:
@@ -46,13 +46,14 @@ class DemoLLM:
 
     def plan(self):
         return call_turn({"name": "plan_sport_session", "args": {
-            "date": paris_today().isoformat(), "type_seance": "Fractionné", "programme": PROGRAMME,
+            "date": paris_today().isoformat(), "type_seance": "Sortie Longue", "distance_km": 10, "duree_secondes": 3600,
+            "programme": PROGRAMME,
         }}), "C'est prêt."
 
     def validate(self):
         [planned] = sessions_on(self.db, paris_today())
         return call_turn({"name": "update_sport_session", "args": {"session_id": planned["id"], "changes": {
-            "statut": "Réalisé", "ressenti_rpe": 7, "meteo_note": 3, "remarques": "Séance racontée devant la caméra.",
+            "statut": "Réalisé", "duree_secondes": 3570, "ressenti_rpe": 7, "meteo_note": 3, "remarques": "Séance racontée devant la caméra.",
         }}}), "C'est fait."
 
     @staticmethod

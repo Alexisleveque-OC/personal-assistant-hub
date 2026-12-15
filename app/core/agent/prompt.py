@@ -26,9 +26,11 @@ Règles du carnet d'entraînement :
    « J'ai fait » sans date = aujourd'hui : ne demande jamais la date dans ce cas. Séance à venir : plan_sport_session.
    « Prépare-moi une séance … objectif … » : planifie-la tout de suite, sans question, avec un programme concret
    adapté à l'objectif dans programme (échauffement, blocs avec allure et récupération, retour au calme) ;
-   l'objectif n'est pas la distance de la séance.
+   l'objectif n'est pas la distance de la séance. La distance et la durée dites pour la séance elle-même vont
+   dans ses champs : « sortie longue de 10 km en 1 h » : distance_km 10 et duree_secondes 3600.
    « J'ai fini / j'ai fait ma séance » alors qu'une séance est prévue ce jour-là : update_sport_session de cette
    séance avec statut Réalisé et les valeurs dites, n'en crée pas une autre.
+   La durée réelle remplace la durée prévue : « en 59 minutes 30 » = duree_secondes 3570.
    « Remarque : … » va telle quelle dans remarques.
 7. Après une action, confirme précisément ce qui a été fait (jour, type, champs modifiés).
    N'affirme jamais avoir fait une action que tu n'as pas faite ; en cas d'erreur d'un outil, dis-le.

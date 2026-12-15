@@ -64,9 +64,13 @@ def test_prompt_plans_a_session_with_a_goal_and_validates_the_planned_one():
     # « Prépare-moi un fractionné pour ce soir, objectif 10 km en 50 min » : planifiée tout de suite, programme concret
     assert "objectif" in rules and "programme concret" in rules
     assert "l'objectif n'est pas la distance de la séance" in rules
+    # « Prépare-moi une sortie longue de 10 km en 1 h » : distance et durée de la séance elle-même
+    assert "« sortie longue de 10 km en 1 h » : distance_km 10 et duree_secondes 3600" in rules
     # « J'ai fini ma séance : RPE 7 » avec une séance prévue ce jour-là : on la passe à Réalisé, sans doublon
     assert "statut Réalisé" in rules and "n'en crée pas une autre" in rules
     assert "« Remarque : … » va telle quelle dans remarques" in rules
+    # « J'ai fini ma séance en 59 minutes 30 » : la durée réelle remplace la durée prévue
+    assert "« en 59 minutes 30 » = duree_secondes 3570" in rules
 
 
 def test_prompt_proposes_dishes_from_the_cookbook_and_plans_the_accepted_one():

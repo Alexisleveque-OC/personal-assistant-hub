@@ -45,8 +45,8 @@ WHICH_INGREDIENTS = "Il me faut quoi comme ingrédients ?"
 HAVE_POTATOES = "Ok, j'ai déjà les pommes de terre, ajoute le reste."
 # Variante déterministe (plat déjà prévu), gardée en non-régression.
 ADD_THE_REST = "J'ai déjà le beurre et le lait, tu peux ajouter le reste ?"
-SPORT_PLAN = "Prépare-moi une séance de fractionné pour ce soir, objectif : 10 km en moins de 50 minutes."
-SPORT_DONE = "J'ai fini ma séance : RPE 7, météo 3. Remarque : séance racontée devant la caméra."
+SPORT_PLAN = "Prépare-moi une sortie longue de 10 km en 1 h pour ce soir."
+SPORT_DONE = "J'ai fini ma séance en 59 minutes 30 : RPE 7, météo 3. Remarque : séance racontée devant la caméra."
 JOB_INTERVIEW = "Planifie un entretien d'embauche avec vous, lundi à 10 h."
 
 # Phrases de la première version de la démo, gardées en non-régression.
@@ -265,11 +265,11 @@ def _check_sport(world: DemoWorld, responses: List[str]) -> List[str]:
     if len(sessions) != 1:
         return errors + [f"{len(sessions)} séance(s) aujourd'hui, 1 attendue : {sessions}"]
     session = sessions[0]
-    if session["type_seance"] != "Fractionné":
-        errors.append(f"type « {session['type_seance']} », attendu Fractionné")
+    if session["type_seance"] != "Sortie Longue":
+        errors.append(f"type « {session['type_seance']} », attendu Sortie Longue")
     if not (session.get("programme") or "").strip():
         errors.append("séance planifiée sans programme")
-    expected = {"statut": "Réalisé", "ressenti_rpe": 7, "meteo_note": 3}
+    expected = {"statut": "Réalisé", "distance_km": 10.0, "duree_secondes": 3570, "ressenti_rpe": 7, "meteo_note": 3}
     actual = {key: session.get(key) for key in expected}
     if actual != expected:
         errors.append(f"tour 2 : séance {actual}, attendu {expected}")
