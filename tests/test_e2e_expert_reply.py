@@ -45,7 +45,7 @@ def test_short_expert_answer_can_be_deepened_once_and_the_voice_can_be_cut(page)
     page.press("#query-input", "Enter")
 
     page.wait_for_selector("#btn-tts-stop:not([hidden])")
-    page.click(".activity__head[data-open-conversation]")  # le fil complet est dans la feuille Conversation
+    page.wait_for_selector("#view-conversation[aria-hidden='false']")  # posée depuis l'accueil : le fil s'ouvre seul
     page.wait_for_selector(".msg--otis:has-text('Relève la référence') .msg__deepen")
     cancelled_before = page.evaluate("window.__cancelled")
     page.click("#btn-tts-stop")

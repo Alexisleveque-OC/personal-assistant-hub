@@ -147,6 +147,11 @@ export function scrollConversationToEnd() {
   if (chatStream && chatStream.lastElementChild) chatStream.lastElementChild.scrollIntoView({ block: "end" });
 }
 
+// Question envoyée (texte, micro, mot d'éveil) : la coquille ouvre le fil si l'on est sur l'accueil.
+function announceQuery() {
+  window.dispatchEvent(new CustomEvent("otis-query"));
+}
+
 export function appendUserMessage(text) {
   renderUserBubble(text, true);
   saveChatMessage("user", text);
@@ -284,6 +289,7 @@ function deepenOption(data) {
 
 // `extraContext` : drapeaux ponctuels envoyés avec ce message (ex. « Approfondir »).
 export async function sendInteraction(text, extraContext = null) {
+  announceQuery();
   appendUserMessage(text);
 
   if (typeof navigator !== "undefined" && !navigator.onLine) {
@@ -332,6 +338,7 @@ export async function sendInteraction(text, extraContext = null) {
 }
 
 export async function sendAudioInteraction(audioBlob) {
+  announceQuery();
   appendUserMessage("🎤 Envoi du message vocal...");
 
   if (typeof navigator !== "undefined" && !navigator.onLine) {

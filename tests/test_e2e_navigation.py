@@ -6,6 +6,7 @@ localhost : aucune donnée réelle ni appel payant.
 
 Sans Chromium utilisable, le test est ignoré ; la CI pose E2E_BROWSER_REQUIRED=1 pour qu'il échoue à la place.
 """
+import json
 import os
 import socket
 import subprocess
@@ -199,6 +200,24 @@ def test_home_bubble_and_recent_actions_open_their_sheets(page):
 
     page.click("[data-open-conversation]")
     _wait_open(page, "view-conversation")
+    page.keyboard.press("Escape")
+    _wait_home(page)
+
+
+def test_question_from_home_opens_the_conversation_with_question_and_answer(page):
+    reply = {
+        "success": True, "spoken_response": "Rien de prévu ce soir.",
+        "intent": {"intent": "get_meal", "confidence": 1.0, "parameters": {}, "raw_query": ""}, "data": {},
+    }
+    page.route("**/api/v1/interact", lambda route: route.fulfill(status=200, content_type="application/json",
+                                                                   body=json.dumps(reply)))
+    page.fill("#query-input", "Qu'est-ce qu'on mange ce soir ?")
+    page.press("#query-input", "Enter")
+
+    _wait_open(page, "view-conversation")
+    page.wait_for_selector("#view-conversation .msg--user:has-text('on mange ce soir')")
+    page.wait_for_selector("#view-conversation .msg--otis:has-text('Rien de prévu ce soir.')")
+    assert _composer_parent(page) == "view-conversation"
     page.keyboard.press("Escape")
     _wait_home(page)
 

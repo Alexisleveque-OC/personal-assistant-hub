@@ -39,6 +39,12 @@ export function placeholderForSheet(sheetId) {
   return SECTIONS[sectionForSheet(sheetId)].placeholder;
 }
 
+// Question envoyée à Otis : depuis l'accueil, le fil de conversation s'ouvre (question puis réponse) ;
+// depuis une feuille, elle reste ouverte et la réponse arrive en toast.
+export function sheetForQuery(topSheetId) {
+  return topSheetId ? null : "view-conversation";
+}
+
 // Préférence enregistrée (« light » / « dark »), sinon celle du système.
 export function resolveTheme(stored, prefersDark) {
   if (stored === "light" || stored === "dark") return stored;

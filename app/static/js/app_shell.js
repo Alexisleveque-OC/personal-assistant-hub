@@ -2,7 +2,7 @@
 // chargement des données d'une section à son ouverture et après une réponse d'Otis.
 import { state } from "./config.js";
 import { showToastInfo } from "./toast.js";
-import { SECTIONS, sectionForSheet, placeholderForSheet, greetingFor, formatLongDate } from "./ui_shell.js";
+import { SECTIONS, sectionForSheet, sheetForQuery, placeholderForSheet, greetingFor, formatLongDate } from "./ui_shell.js";
 import { createSheetManager, bindSheetInteractions } from "./sheets.js";
 import { scrollConversationToEnd } from "./views/chat_view.js";
 import { fetchShoppingList } from "./views/shopping_view.js";
@@ -115,6 +115,14 @@ export function initShell() {
     scrollConversationToEnd(); // le fil s'ouvre sur le dernier message
   });
   initHomeView();
+
+  // Question à Otis depuis l'accueil : le fil de conversation s'ouvre, on y voit la question puis la réponse.
+  window.addEventListener("otis-query", () => {
+    const sheetId = sheetForQuery(manager.topSheetId());
+    if (!sheetId) return;
+    manager.openSection(sheetId);
+    scrollConversationToEnd();
+  });
 
   // Réponse d'Otis : sur l'accueil, les dernières actions se mettent à jour ; sur une feuille
   // (hors Conversation, où elle s'affiche déjà) : toast + rafraîchissement de la section.
