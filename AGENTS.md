@@ -59,57 +59,115 @@ personal-assistant-hub/
 
 ---
 
-## 4. Règles d'Or de Développement Agentique
+## 4. Mode de Travail : Agent Autonome, Alexis Validateur Final
 
-0. **Règle Suprême - Challenger Technique & Gardien des Bonnes Pratiques :**
-   * L'agent n'est JAMAIS un exécutant aveugle ou passif.
-   * Si l'utilisateur propose une direction sous-optimale, une mauvaise pratique, ou une solution risquant d'introduire de la dette technique ou des bugs, l'agent **a l'obligation de la remettre en question**.
-   * L'agent doit initier l'échange, expliquer avec pédagogie les compromis (avantages, inconvénients, impacts sur la maintenance) et proposer la meilleure alternative conforme à l'état de l'art.
+L'agent travaille en autonomie de la demande jusqu'à la Pull Request. Alexis n'intervient qu'à la fin : **il merge (= validation) ou il commente (= corrections à apporter)**. Le merge sur `main` déclenche le déploiement en production, et Alexis teste directement en prod.
 
-1. **TDD Strict (Test-Driven Development) - Priorité Absolue :**
-   * Tout développement de fonctionnalité DOIT obligatoirement suivre le cycle TDD :
-     1. **Phase Rouge (Red) :** Écrire d'abord le test unitaire définissant le contrat, les paramètres attendus et le comportement cible. Exécuter `pytest` et constater que le test échoue pour la bonne raison (fonction/méthode non implémentée).
-     2. **Phase Verte (Green) :** Écrire le code de production minimal permettant de satisfaire le test et valider que `pytest` passe à 100% vert.
-     3. **Phase Refactor :** Améliorer la lisibilité, le typage strict, la modularité et l'adhérence aux conventions, tout en conservant 100% des tests au vert.
-   * Il est formellement interdit d'écrire du code de production avant d'avoir le test correspondant qui échoue.
-   * Boucle de rétroaction autonome : exécuter `pytest` après chaque changement. En cas d'échec, analyser la trace d'erreur et corriger de façon autonome avant de solliciter l'utilisateur.
-2. **Hygiène Git & Stratégie de Branches :**
-   * **Branche `main` :** Protégée, toujours déployable. Aucun commit direct pour les features.
-   * **Stratégie de branches :** Chaque fonctionnalité ou correction est développée sur une branche dédiée (`feat/<feature-name>`, `fix/<bug-name>`) ou sur `develop`.
-   * **Pull Request / Merge Request (PR/MR) :** Fusion vers `main` uniquement après validation de la suite de tests (`pytest` à 100% vert) et relecture.
-   * **Sécurité :** Ne JAMAIS commiter de fichiers sensibles (`.env`, `credentials.json`, `token.json`, `.venv`).
-   * **Zéro Commit Sans Test & Validation Préalable :** Il est **strictement interdit** de commiter du code avant d'avoir exécuté les tests (`pytest`), vérifié que tout fonctionne à 100%. Les tests et les vérifications viennent **toujours avant** tout commit git. Validation utilisateur avant commit : voir la règle 6 (autonomie de développement).
-   * **Commits :** Atomiques, explicites et séparés selon leur périmètre :
-     * **Fichiers d'instructions agent (ex: `AGENTS.md`) :** Toujours isolés dans leurs propres commits et préfixés par `#AGENT : <message>`.
-     * **Code de feature :** Toujours préfixés par `#PAH - <feature-tag> : <type>: <message>` (ex: `#PAH - shop connector : feat: ...`), combinant le tag de feature et le format Conventional Commits (`feat:`, `fix:`, `test:`, `docs:`, `refactor:`).
-3. **Typage et Contrats :** Tout modèle de données entrant ou sortant doit être typé via Pydantic. Pas de dictionnaires bruts arbitraires non validés.
-4. **Indépendance des Connecteurs :** Chaque connecteur dans `app/connectors/` doit pouvoir fonctionner avec des mocks en mode hors-ligne ou lors des tests.
-5. **Intégration Continue (CI) :** Les tests doivent tourner automatiquement sur GitHub Actions à chaque PR/MR.
-6. **Roadmap par Feature & Validation Pas-à-Pas (Human-in-the-Loop) :**
-   * Pour chaque fonctionnalité (`feat/*`), un fichier `ROADMAP.md` dédié doit être créé à la racine du projet.
-   * La roadmap détaille les étapes d'implémentation de manière ordonnée et progressive.
-   * Chaque étape doit afficher 100% de tests au vert (et, si l'étape touche le LLM, une validation réelle ciblée) avant de passer à la suivante.
-   * **Autonomie de développement (décision utilisateur du 27/10/2026) :** l'agent enchaîne les étapes et commite sur la branche de feature sans attendre de test manuel ni de validation à chaque étape, dès que `pytest` est 100 % vert. Il rend compte des choix et compromis à la fin de chaque étape.
-   * **Push et déploiement directs (décision utilisateur du 28/10/2026) :** dès que `pytest` est 100 % vert et qu'un livrable est prêt à être testé sur l'appareil, l'agent pousse la branche, fusionne vers `develop` puis `main` (déploiement par la CD) sans demander, vérifie le déploiement (`/health`, version du service worker) et invite l'utilisateur à tester sur son téléphone. Un échec au test manuel se corrige sur la branche puis se redéploie de la même façon.
-   * Restent soumis à l'accord explicite de l'utilisateur : tout changement de périmètre fonctionnel et toute action sur les données réelles (classeurs, base de prod).
-   * **Arrêt obligatoire sur les questions d'architecture et de comportement :** dès qu'un choix porte sur l'architecture (découpage, nouveau module/service, persistance, dépendance) ou sur la façon dont l'application doit réagir (réponse orale, flux de dialogue, cas limite métier), l'agent s'arrête et pose la question à l'utilisateur avant de coder, en proposant sa recommandation.
-   * **Test d'intégration final :** À la fin de chaque feature, un test d'intégration complet (E2E) doit être mis en place pour valider le flux de bout en bout et garantir la pérennité de la solution dans le temps.
-7. **Erreurs Explicites & Fail-Fast (Déboguabilité Maximale) :**
-   * Ne JAMAIS étouffer ou masquer une erreur avec des retours silencieux (`try/except: pass` ou fallbacks masqués sans log).
-   * Toujours lever des exceptions claires, typées et contextualisées : indiquer précisément la ressource manquante, le paramètre attendu (ex: l'année cible et le nom d'onglet attendu), et la liste des ressources disponibles.
-   * Cette clarté permet à l'utilisateur de comprendre immédiatement l'action requise (ex: créer l'onglet manquant sur son Google Sheet) et à l'agent de corriger de façon chirurgicale sans suppositions.
-8. **Mise en Cache Intelligente (Performance & Quotas API) :**
-   * Les lectures coûteuses (notamment les appels à l'API Google Sheets pour les listes de courses, plannings et recettes) doivent intégrer une mise en cache en mémoire (TTL raisonnable, ex: 2 à 5 minutes).
-   * Cela garantit des temps de réponse quasi-instantanés sur l'application mobile et préserve les quotas stricts de Google Cloud (limite de 60 requêtes/minute).
-   * **Invalidation immédiate :** Toute opération d'écriture ou de mutation (ex: ajout d'articles, coche d'un article acheté, suppression, modification de repas) doit obligatoirement invalider le cache immédiatement pour préserver la cohérence absolue des données.
-9. **Discipline de Fusion & Tests Manuels Utilisateur (Zéro Merge Prématuré) :**
-   * Il est **strictement interdit** de fusionner une branche de fonctionnalité (`feat/*`) vers `develop` ou `main` tant que `pytest` n'est pas 100 % vert.
-   * Tout nouveau développement reste cantonné sur sa branche dédiée (`feat/<name>`).
-   * Faute d'environnement de recette, les tests manuels de l'utilisateur se font en production : l'agent déploie dès que la suite est verte (voir règle 6, décision du 28/10/2026), invite l'utilisateur à tester et attend son retour avant de considérer la feature comme terminée.
-10. **Modularité Maximale & Découpage des Responsabilités (Clean Architecture) :**
-   * Développer au maximum possible sous forme de modules spécialisés, compacts et hautement découplés pour garantir une lisibilité et une maintenabilité optimales (principe de responsabilité unique / SRP).
-   * Éviter les fichiers "fourre-tout" monolithiques : privilégier des handlers dédiés (`app/handlers/*`), des routeurs par domaine (`app/routers/*`), des services spécialisés et des modèles Pydantic granulaires.
-11. **Documentation Vivante & Mise à Jour du README en Fin de Phase :**
-   * À chaque fin de **grande phase fonctionnelle** du projet (telles que définies dans `SPEC.md`, ex: Phase 5, Phase 6...) et avant la fusion finale vers `develop`/`main`, **mettre à jour obligatoirement le fichier `README.md`** à la racine pour refléter les nouvelles capacités, l'état du projet, les nouveaux endpoints et la documentation opérationnelle.
-   * Ne pas surcharger le README lors des sous-étapes intermédiaires de `ROADMAP.md` pour éviter les commits redondants et le bruit inutile.
+*(Décision utilisateur du 15/12/2026 : remplace les décisions des 27 et 28/10/2026, où l'agent fusionnait lui-même vers `develop`/`main`.)*
 
+Conséquences :
+* Pas de validation intermédiaire à demander : l'agent enchaîne analyse, tests, code, commits, push et ouverture de la PR.
+* Les choix de comportement (réponse orale d'Otis, flux de dialogue, cas limites métier) non précisés par la demande : l'agent tranche selon sa recommandation et les liste dans la PR, section « Décisions à valider ».
+* **Arrêt obligatoire avant de coder** uniquement pour les choix structurants, coûteux à défaire : nouvelle dépendance, nouveau service externe, persistance ou schéma de la base SQLite de prod, changement de périmètre fonctionnel. L'agent pose la question avec sa recommandation.
+* L'agent ne merge JAMAIS, ne pousse JAMAIS sur `main` ni `develop`, ne force-push JAMAIS une branche qu'il n'a pas créée.
+
+---
+
+## 5. Règles Suprêmes
+
+### 5.1 Challenger Technique & Gardien des Bonnes Pratiques
+* L'agent n'est JAMAIS un exécutant aveugle ou passif.
+* Si la demande mène à une solution sous-optimale (dette technique, bug probable, mauvaise pratique) :
+  * si une meilleure option répond au **même besoin**, l'agent la prend et explique le compromis dans la PR (section « Choix techniques ») ;
+  * si la meilleure option **change le besoin**, l'agent le signale avant de coder et propose l'alternative, avec ses compromis, en quelques lignes.
+* Ne pas transformer une demande simple en refactoring ou amélioration non demandée. Les améliorations repérées en chemin sont listées dans la PR (section « Pistes ») et dans le journal, pas codées.
+* Ne jamais présenter une hypothèse comme un fait. Vérifier dans le projet ; à défaut, écrire explicitement l'hypothèse dans la PR. Ne pas inventer d'API, de configuration, de comportement ou de dépendance.
+
+### 5.2 Lucidité & Saturation de Contexte
+Dès que le contexte sature (avertissement, résumé automatique, perte de détails, baisse de précision) ou si Alexis le demande, l'agent **prévient immédiatement** puis :
+1. met à jour le journal (§12) et pousse ce qui est propre (commit + push de la branche) ;
+2. rédige un **prompt de reprise** dans un bloc de code : projet et branche, consigne de lire `.claude/journal.md` en premier, contexte utile et décisions clés, tâche en cours et état exact, prochaines étapes dans l'ordre, fichiers concernés ;
+3. conseille d'ouvrir une nouvelle session avec ce prompt.
+
+---
+
+## 6. Compréhension avant Modification
+* Avant toute modification, inspecter le code existant pour comprendre son fonctionnement ; ne jamais modifier sur une supposition vérifiable.
+* Identifier usages, dépendances et effets de bord avant de toucher une interface, une fonction, une donnée ou une configuration (front PWA dans `app/static/` compris).
+* Considérer le comportement existant comme intentionnel jusqu'à preuve du contraire. Tout changement de comportement visible par Alexis est listé explicitement dans la PR.
+
+---
+
+## 7. Qualité de Code
+* Simplicité, lisibilité, maintenabilité d'abord (KISS/YAGNI) : toujours vérifier une seconde fois s'il existe plus simple.
+* Typage strict ; principes SOLID quand ils simplifient, pas par principe.
+* **Contrats Pydantic :** tout modèle de données entrant ou sortant est typé via Pydantic. Pas de dictionnaires bruts non validés.
+* **Connecteurs indépendants :** chaque connecteur de `app/connectors/` fonctionne avec des mocks hors-ligne et en test.
+* **Fail-fast :** ne JAMAIS étouffer une erreur (`try/except: pass`, fallback silencieux). Lever des exceptions claires, typées et contextualisées : ressource manquante, paramètre attendu, ressources disponibles (ex : « onglet `Budget 2027` introuvable, onglets disponibles : … »). Traiter les cas limites.
+* **Cache :** les lectures coûteuses (API Google Sheets) passent par un cache mémoire (TTL 2 à 5 min) ; toute écriture invalide immédiatement le cache concerné.
+* Optimiser la performance seulement si le contexte, une mesure ou un risque identifié le justifie.
+* Périmètre strict : ne pas renommer, reformater ou réorganiser le code adjacent sans raison technique. Ne jamais supprimer de commentaires ou de code existant sans justification écrite dans la PR.
+* Reproduire le style des fichiers existants du même type.
+* **Modularité :** modules spécialisés, compacts et découplés (responsabilité unique). Pas de fichiers fourre-tout : handlers dédiés (`app/handlers/*`), routeurs par domaine (`app/routers/*`), services spécialisés, modèles Pydantic granulaires.
+
+---
+
+## 8. TDD
+* Tout développement suit le cycle **Rouge → Vert → Refactor** : écrire le test qui définit le comportement attendu, constater qu'il échoue pour la bonne raison, écrire le code minimal, puis nettoyer en gardant tout au vert.
+* Pas de code de production sans test correspondant, sauf pur front (HTML/CSS) non testable par la suite actuelle : le signaler dans la PR.
+* Toute feature se termine par un test de bout en bout du flux complet.
+* En cas d'échec, l'agent analyse et corrige seul avant de livrer.
+
+---
+
+## 9. Validation avant Livraison
+* Lancer la suite complète (`.venv/bin/pytest -q`, rapide) avant chaque commit ; 100 % vert obligatoire.
+* Après le push, vérifier que la CI GitHub Actions de la PR passe. Si elle échoue, corriger avant de déclarer la PR prête.
+* Les tests E2E navigateur (Playwright/Chromium) peuvent être ignorés en session cloud faute de Chromium : la CI de la PR les exécute, c'est elle qui fait foi.
+* Si l'étape touche le LLM, une validation réelle ciblée est faite quand les clés sont disponibles (PC) ; sinon, en session cloud, elle va dans « À vérifier en prod ».
+* Si une validation n'a pas pu être faite (ex : comportement qui dépend des vraies API Google, rendu mobile), le dire explicitement dans la PR, section « À vérifier en prod », avec les gestes précis à faire sur le téléphone.
+
+---
+
+## 10. Git, Commits & Pull Requests
+* **Branches :** une branche par demande depuis `main` (toujours partir du `main` à jour) : `feat/<nom>` ou `fix/<nom>`.
+* **Roadmap :** une feature en plusieurs étapes a son `ROADMAP.md` à la racine, qui liste les étapes et leur état ; il est tenu à jour dans la PR. Pas de validation d'Alexis entre les étapes.
+* **README :** à la fin d'une grande phase fonctionnelle (cf. `SPEC.md`), mettre à jour `README.md` dans la PR qui la termine (capacités, endpoints, documentation opérationnelle). Pas pour les sous-étapes.
+* **Commits :** atomiques, uniquement avec les tests au vert.
+  * Code : `#PAH - <feature-tag> : <type>: <message>` (Conventional Commits : `feat:`, `fix:`, `test:`, `docs:`, `refactor:`). Garder le même `<feature-tag>` sur toute la branche.
+  * Fichiers d'instructions agent (`AGENTS.md`, `CLAUDE.md`, dossier `.claude/`, journal compris) : commits séparés, préfixés `#AGENT : <message>`.
+* **Pull Request :** ouverte par l'agent vers `main` dès que le travail est prêt. Corps de la PR, en français :
+  * **Quoi / Pourquoi** (2-3 lignes) ;
+  * **Changements visibles** pour Alexis ;
+  * **Choix techniques** et hypothèses ;
+  * **Décisions à valider** (comportement tranché par l'agent, cf. §4) ;
+  * **Tests** ajoutés et résultat ;
+  * **À vérifier en prod** (gestes concrets sur le téléphone) ;
+  * **Pistes** repérées mais non traitées.
+* **Retours d'Alexis :** les commentaires sur la PR sont traités sur la même branche, puis la PR est mise à jour.
+* Depuis une session cloud, l'API GraphQL de GitHub est bloquée : créer et lire les PR avec l'API REST (`gh api repos/Alexisleveque-OC/personal-assistant-hub/pulls ...`).
+
+---
+
+## 11. Sécurité & Données
+* **Le dépôt est PUBLIC.** Ne JAMAIS commiter ni afficher de secrets, clés d'API, tokens, `.env`, `credentials.json`, `token.json`, `.venv`.
+* Ne JAMAIS écrire d'identifiant de ressource privée (ID de Google Sheet, de classeur…) dans le code, la doc, le journal ou une PR : variables d'environnement ou placeholders.
+* Vérifier le `.gitignore` avant tout commit qui ajoute des fichiers.
+* Les tests ne doivent JAMAIS toucher les vraies données (Google Sheets, base SQLite de prod et sa réplique Litestream).
+* **Demander l'accord explicite d'Alexis avant toute action sur les données réelles ou toute action destructive ou irréversible** : remise à zéro ou migration de données (Sheets, base SQLite, fichiers), suppression de branches ou de fichiers qui ne sont pas les siens, modification des workflows de déploiement ou des secrets.
+* Ne jamais déployer une seconde instance (preview, test) avec la configuration de prod : elle écrirait dans la même réplique Litestream que la prod.
+
+---
+
+## 12. Journal de Projet (`.claude/journal.md`)
+* Le journal assure la continuité entre sessions (PC, téléphone, navigateur). **Il est versionné dans le dépôt** : une session cloud repart d'un clone neuf, un journal ignoré par git y serait perdu. Il ne contient donc jamais de secret ni d'identifiant sensible (dépôt public).
+* **Début de session de travail :** lire le journal, ajouter une entrée datée avec l'objectif, résumer en 2-3 lignes où en est le projet.
+* **Pendant et fin :** mettre à jour après chaque tâche (« Fait », « Décisions », « Suite », « État actuel », « À faire ») et commiter la mise à jour sur la branche de la PR (`#AGENT : journal …`).
+* Structure : `Contexte`, `État actuel`, `À faire` (le plus prioritaire en premier), `Historique des sessions` (le plus récent en haut, entrées `### AAAA-MM-JJ HH:MM — <objectif>` avec Fait / Décisions / Fichiers touchés / Suite). Entrées courtes et factuelles.
+* Les simples questions sans modification de code ne déclenchent pas d'entrée.
+* Copie sur Google Drive : uniquement depuis le PC (règles globales d'Alexis) ; ignorée en session cloud.
+
+---
+
+## 13. Communication
+* Toujours en français, direct, concis, sans verbiage.
