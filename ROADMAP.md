@@ -43,6 +43,7 @@ Hypothèse : la prod est en mode agent (variable GitHub `NLU_MODE` illisible dep
 - [x] 9. v2 Trophées : « Star du Tournage 🎬 » (secret) ; Otis annonce tout trophée débloqué pendant le tour ; toast PWA « Voir ».
 - [x] 10. v2 Sport : règles du prompt (séance avec objectif, validation de la séance prévue) ; carnet de démo ; E2E avec Gemini scripté.
 - [x] 10 bis. v3 Repas : outil `list_recipes` pour Gemini, règles « proposer parmi mes recettes » et « ok pour X », plat choisi par Gemini repris sans LLM par les tours suivants.
+- [x] 10 ter. Mot d'éveil dans la vidéo : une question posée depuis l'accueil ouvre le fil de conversation (question puis réponse) ; script vidéo : « Otis », bip, première phrase, puis appui micro.
 - [ ] 11. Lancer le workflow après merge (10 passages) et noter les taux ici. Si repas ou sport ne sont pas à 10/10, renforcer le prompt ou rendre le tour fautif déterministe.
 - [ ] 12. Répétition et tournage sur le téléphone (gestes dans la PR, section « À vérifier en prod »).
 
