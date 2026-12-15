@@ -70,6 +70,17 @@ def _normalize_rayon(raw: str) -> str:
     return r.capitalize()
 
 
+# Interpellation en tête de phrase (« Otis, ajoute… », « Dis Otis, … ») : les regex attendent le verbe en tête.
+_LEADING_WAKE_WORD = re.compile(
+    r"^\s*(?:(?:dis|hey|h[ée]|ok|bonjour|salut)\s+)?otis\s*[,.!:]?\s+(?=\S)", re.IGNORECASE,
+)
+
+
+def strip_wake_word(text: str) -> str:
+    """Retire le prénom d'Otis en tête de phrase ; rien n'est retiré s'il est seul."""
+    return _LEADING_WAKE_WORD.sub("", text)
+
+
 class IntentParser:
     """Analyseur d'intentions.
     
@@ -469,10 +480,11 @@ class IntentParser:
             )
 
         # 6. Ajout article liste de courses ("ajoute du lait à la liste de courses", "ajoute chocolat a la liste de course", "ajoute chocolat")
+        # « Otis, ajoute… » : interpellation retirée pour cette seule règle (ailleurs, l'ordre des règles en dépend).
         add_shopping_match = re.search(
-            r"^(?:ajoute|mets|rajoute)\s+(.+?)\s+(?:(?:[àa]|sur|dans)\s+(?:la\s+)?liste\s+(?:de\s+|des\s+)?courses?"
+            r"^(?:ajoute|mets|rajoute)\s+(.+?)\s+(?:(?:[àa]|sur|dans)\s+(?:la\s+|ma\s+)?liste\s+(?:de\s+|des\s+)?courses?"
             r"|(?:aux|dans\s+les)\s+courses?\b).*$",
-            cleaned,
+            strip_wake_word(cleaned),
             re.IGNORECASE,
         )
         short_add_match = None

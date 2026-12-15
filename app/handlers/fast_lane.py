@@ -5,6 +5,7 @@ indice d'ambiguïté (autre domaine, action composée, nuance). Dans le doute, l
 """
 import re
 
+from app.core.intent_parser import strip_wake_word
 from app.core.models import IntentType, ParsedIntent
 
 FAST_LANE_INTENTS = frozenset({
@@ -47,7 +48,7 @@ _PLAIN_CLEAR = re.compile(r"^(?:vide|nettoie)\s+(?:la\s+)?liste\s+(?:de\s+|des\s
 
 
 def is_fast_lane(parsed: ParsedIntent, query: str) -> bool:
-    text = query.strip()
+    text = strip_wake_word(query.strip())  # « Otis, ajoute… » : la virgule n'annonce pas une 2e action
     match parsed.intent:
         case IntentType.ADD_SHOPPING_ITEM:
             items = parsed.parameters.get("items") or [parsed.parameters.get("item", "")]
