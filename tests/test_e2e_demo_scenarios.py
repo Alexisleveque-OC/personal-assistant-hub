@@ -20,6 +20,7 @@ from tests.demo_scenarios import (
     ADD_THE_REST,
     DINNER_TONIGHT,
     FIRST_SCENARIOS,
+    JOB_INTERVIEW,
     SCENARIOS,
     TRASH_REMINDER,
     WHICH_INGREDIENTS,
@@ -92,3 +93,12 @@ def test_recipe_rest_can_be_undone(nlu_mode):
     responses = play(TestClient(app), turns, f"demo-annule-recette-{nlu_mode}")
     assert waiting_rows(world.sheet) == world.waiting_before, responses
     assert "annulé" in responses[-1].lower(), responses
+
+
+def test_job_interview_can_be_undone(nlu_mode):
+    """Entre deux prises : « annule ça » supprime la tâche et son événement Agenda."""
+    if nlu_mode != "agent":
+        pytest.skip("Annulation des tâches : journal de l'agent, mode agent uniquement.")
+    world = install_world(date.today())
+    responses = play(TestClient(app), [JOB_INTERVIEW, "Annule ça"], "demo-annule-entretien")
+    assert world.tasks.tasks == {} and world.task_events.events == {}, responses

@@ -125,7 +125,7 @@ def format_report(reports: Sequence[ScenarioReport], markdown: bool = False) -> 
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--runs", type=int, default=10, help="passages par scénario (défaut : 10)")
-    parser.add_argument("--scenario", action="append", choices=["repas"],
+    parser.add_argument("--scenario", action="append", choices=["repas", "entretien"],
                         help="scénario à jouer (répétable) ; défaut : les 3")
     parser.add_argument("--nlu-mode", choices=["agent", "legacy"], default="agent", help="défaut : agent (prod)")
     parser.add_argument("--sans-voie-rapide", action="store_true",

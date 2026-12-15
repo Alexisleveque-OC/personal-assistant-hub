@@ -25,7 +25,7 @@ def offline_app(isolate_sqlite_database, monkeypatch):
 
 def test_each_scenario_is_played_n_times_and_reported(offline_app):
     reports = script.run_evaluation(2, [], count_llm_calls=lambda: 0)
-    assert [(r.id, r.successes, len(r.runs)) for r in reports] == [("repas", 2, 2)]
+    assert [(r.id, r.successes, len(r.runs)) for r in reports] == [("repas", 2, 2), ("entretien", 2, 2)]
     text = script.format_report(reports)
     assert "repas     2/2    100 %" in text and "Détail des échecs" not in text
 

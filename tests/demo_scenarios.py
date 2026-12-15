@@ -20,6 +20,7 @@ from app.core.dependencies import (
     set_tasks_connector,
 )
 from app.core.session_manager import get_session_manager
+from app.handlers.task_handler import JOB_INTERVIEW_JOKE
 from tests.meals_fakes import (
     DEFAULT_INGREDIENT_RAYONS,
     DEFAULT_RECIPES,
@@ -35,6 +36,7 @@ from tests.tasks_fakes import FakeTaskEvents, FakeWritableTasks
 DINNER_TONIGHT = "Qu'est-ce qu'on mange ce soir ?"
 WHICH_INGREDIENTS = "Il me faut quoi comme ingrédients ?"
 ADD_THE_REST = "J'ai déjà le beurre et le lait, tu peux ajouter le reste ?"
+JOB_INTERVIEW = "Planifie un entretien d'embauche avec vous, lundi à 10 h."
 
 # Phrases de la première version de la démo, gardées en non-régression.
 ADD_GROCERIES = "Ajoute du lait et des œufs à la liste de courses."
@@ -169,6 +171,25 @@ def _check_recipe(world: DemoWorld, responses: List[str]) -> List[str]:
     return errors
 
 
+def _check_interview(world: DemoWorld, responses: List[str]) -> List[str]:
+    created = list(world.tasks.tasks.values())
+    if len(created) != 1:
+        return [f"{len(created)} tâche(s) créée(s), 1 attendue : {[t.titre for t in created]} ; réponse « {responses[-1]} »"]
+    errors = []
+    task = created[0]
+    if task.titre != "Entretien d'embauche avec vous":
+        errors.append(f"titre de tâche inattendu : « {task.titre} »")
+    delay = (task.echeance - paris_today()).days if task.echeance else -1
+    if task.echeance is None or task.echeance.weekday() != 0 or not 0 <= delay <= 7:
+        errors.append(f"échéance {task.echeance}, attendue : le prochain lundi")
+    starts = [event.debut for event in world.task_events.events.values()]
+    if len(starts) != 1 or (starts[0].hour, starts[0].minute) != (10, 0):
+        errors.append(f"un événement Agenda à 10 h attendu, trouvés : {starts}")
+    if "10 h" not in responses[-1] or not responses[-1].endswith(JOB_INTERVIEW_JOKE):
+        errors.append(f"la confirmation doit citer 10 h et finir par la réplique : « {responses[-1]} »")
+    return errors
+
+
 def _check_meals(world: DemoWorld, responses: List[str]) -> List[str]:
     errors = []
     tonight, tomorrow = responses
@@ -214,6 +235,7 @@ SCENARIOS: Tuple[DemoScenario, ...] = (
         "repas", "Repas : menu du soir, ingrédients, ajout du reste aux courses",
         (DINNER_TONIGHT, WHICH_INGREDIENTS, ADD_THE_REST), _check_recipe,
     ),
+    DemoScenario("entretien", "Agenda : entretien d'embauche, avec une réplique", (JOB_INTERVIEW,), _check_interview),
 )
 
 # Première version de la démo : non-régression hors-ligne (non jouée par l'évaluation).

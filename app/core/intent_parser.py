@@ -423,6 +423,18 @@ class IntentParser:
                     raw_query=text,
                 )
 
+        # 2.ter Rendez-vous (« planifie un entretien d'embauche lundi à 10 h ») : une tâche, pas un repas.
+        if re.match(
+            r"^(?:planifie|programme|pr[ée]vois|cale|note|ajoute)(?:[- ]moi)?\s+(?:un|une|mon|ma)\s+(?:entretien|rendez[- ]vous|rdv|r[ée]union)\b",
+            strip_wake_word(command_cleaned),
+        ):
+            return ParsedIntent(
+                intent=IntentType.ADD_TASK,
+                confidence=0.88,
+                parameters={"task": strip_wake_word(command_cleaned)},
+                raw_query=text,
+            )
+
         # 3. Planification de repas ("mets des pâtes carbonara ce soir", "prévois du poulet pour jeudi", "j'aimerai mangé du risotto jeudi prochain")
         set_meal_match = re.search(
             r"(?:(?:j[' ]?aimerai[sz]?|je\s+voudrai[sz]?|on\s+(?:pourrait|va))\s+(?:manger|mang[ée]|cuisiner|faire)|(?:mets|prévois|programme|planifie))\s+(.+)$",
