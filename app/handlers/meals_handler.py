@@ -2,7 +2,7 @@
 from datetime import date, timedelta
 import logging
 import re
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from app.core.models import IntentType, ParsedIntent
 from app.connectors.sheets.meals_connector import (
@@ -150,8 +150,7 @@ async def handle_meals_intent(
                             recipe_name=recipe_name,
                             exclude_items=exclude_items,
                         )
-                        excl_suffix = f" (hors {exclude})" if exclude else ""
-                        spoken = f"J'ai ajouté les ingrédients de {recipe.name}{excl_suffix} à votre liste de courses ({len(added)} article(s) en attente)."
+                        spoken = _recipe_added_reply(recipe.name, [it.item for it in added], exclude)
                         data["recipe"] = recipe.model_dump()
                         data["added_items"] = [it.model_dump() for it in added]
                         session_ctx["last_recipe"] = recipe.name
@@ -487,3 +486,18 @@ async def handle_meals_intent(
 
         case _:
             return None
+
+
+_ARTICLE_AFTER_LINK = re.compile(r"(\bet|,)\s+(?:le|la|les|l'|du|des|de\s+la|de\s+l')\s*", re.IGNORECASE)
+
+
+def _spoken_list(names: List[str]) -> str:
+    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " et " + names[-1]
+
+
+def _recipe_added_reply(recipe_name: str, added: List[str], exclude: Optional[str]) -> str:
+    """Confirmation lue à voix haute : les articles ajoutés et, s'il y en a, ce qu'on avait déjà (sans « (s) »)."""
+    if not added:
+        return f"Rien à ajouter : vous avez déjà tous les ingrédients de la recette {recipe_name}."
+    except_part = ", sauf " + _ARTICLE_AFTER_LINK.sub(r"\1 ", exclude).strip() if exclude else ""
+    return f"J'ai ajouté à votre liste de courses les ingrédients de la recette {recipe_name}{except_part} : {_spoken_list(added)}."

@@ -7,7 +7,7 @@ Les identifiants Google, Budget, Litestream et Anthropic sont vidés avant le ch
 
 Usage :
     .venv/bin/python scripts/eval_demo_scenarios.py                    # 10 passages par scénario, mode agent (prod)
-    .venv/bin/python scripts/eval_demo_scenarios.py --runs 3 --scenario tache
+    .venv/bin/python scripts/eval_demo_scenarios.py --runs 3 --scenario repas
     .venv/bin/python scripts/eval_demo_scenarios.py --sans-voie-rapide # tout confier à l'agent Gemini (mesure du LLM)
 
 Code de sortie : 0 si chaque scénario réussit à 100 %, 1 sinon, 2 si la configuration est incomplète.
@@ -125,7 +125,7 @@ def format_report(reports: Sequence[ScenarioReport], markdown: bool = False) -> 
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--runs", type=int, default=10, help="passages par scénario (défaut : 10)")
-    parser.add_argument("--scenario", action="append", choices=["courses", "repas", "tache"],
+    parser.add_argument("--scenario", action="append", choices=["repas"],
                         help="scénario à jouer (répétable) ; défaut : les 3")
     parser.add_argument("--nlu-mode", choices=["agent", "legacy"], default="agent", help="défaut : agent (prod)")
     parser.add_argument("--sans-voie-rapide", action="store_true",

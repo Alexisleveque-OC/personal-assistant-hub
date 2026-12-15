@@ -86,7 +86,7 @@ def test_interact_with_mocked_connector(meals):
     r3 = client.post("/api/v1/interact", json={"query": "Ajoute les ingrédients du guacamole à la liste de courses"})
     assert r3.status_code == 200
     assert "Guacamole" in r3.json()["spoken_response"]
-    assert "2 article(s)" in r3.json()["spoken_response"]
+    assert "Avocat et Épices" in r3.json()["spoken_response"]
 
     # 4. Planification d'un repas
     r4 = client.post("/api/v1/interact", json={"query": "Mets des pâtes carbonara ce soir"})
@@ -161,7 +161,7 @@ def test_interact_conversational_anaphora_followup(meals):
     res_data = r2.json()
     assert res_data["intent"]["intent"] == "add_recipe_ingredients"
     assert "Orzo brocolis" in res_data["spoken_response"]
-    assert "hors champignons" in res_data["spoken_response"]
+    assert "sauf champignons" in res_data["spoken_response"]
 
     # Vérification que le connecteur a bien été appelé avec la recette mémorisée
     meals.add_recipe_ingredients_to_shopping_list.assert_called_with(

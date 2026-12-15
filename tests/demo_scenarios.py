@@ -1,4 +1,4 @@
-"""Les 3 scénarios de la démo vidéo d'Otis : phrases figées, monde simulé, contrôle de l'effet attendu.
+"""Les scénarios de la démo vidéo d'Otis : phrases figées, monde simulé, contrôle de l'effet attendu.
 
 Partagé par `tests/test_e2e_demo_scenarios.py` (hors-ligne, sans LLM) et `scripts/eval_demo_scenarios.py` (vrai LLM).
 Le monde est entièrement simulé : classeur Repas & Courses en mémoire, Google Tasks et Agenda en mémoire, Agenda et
@@ -22,6 +22,7 @@ from app.core.dependencies import (
 from app.core.session_manager import get_session_manager
 from tests.meals_fakes import (
     DEFAULT_INGREDIENT_RAYONS,
+    DEFAULT_RECIPES,
     MealsSheetState,
     build_meals_spreadsheet,
     planned_meals,
@@ -31,13 +32,21 @@ from tests.nlu_golden.runner import item_key
 from tests.tasks_fakes import FakeTaskEvents, FakeWritableTasks
 
 # Phrases exactes de la vidéo : ne pas les modifier sans refaire la vidéo.
-ADD_GROCERIES = "Ajoute du lait et des œufs à la liste de courses."
 DINNER_TONIGHT = "Qu'est-ce qu'on mange ce soir ?"
+WHICH_INGREDIENTS = "Il me faut quoi comme ingrédients ?"
+ADD_THE_REST = "J'ai déjà le beurre et le lait, tu peux ajouter le reste ?"
+
+# Phrases de la première version de la démo, gardées en non-régression.
+ADD_GROCERIES = "Ajoute du lait et des œufs à la liste de courses."
 AND_TOMORROW = "Et demain ?"
 TRASH_REMINDER = "Rappelle-moi de sortir les poubelles demain soir."
 
 TONIGHT_LUNCH, TONIGHT_DINNER = "Croque-monsieur", "Gratin dauphinois"
 TOMORROW_LUNCH, TOMORROW_DINNER = "Salade niçoise", "Chili sin carne"
+GRATIN_INGREDIENTS = ("Pommes de terre", "Crème fraîche", "Lait", "Beurre", "Ail", "Gruyère")
+ALREADY_HAVE = ("Beurre", "Lait")
+DEMO_RECIPES = (*DEFAULT_RECIPES, (TONIGHT_DINNER, GRATIN_INGREDIENTS))
+DEMO_INGREDIENT_RAYONS = (*DEFAULT_INGREDIENT_RAYONS, ("Pommes de terre", "Fruits & Légumes"), ("Ail", "Fruits & Légumes"))
 
 
 @dataclass
@@ -65,10 +74,11 @@ def install_world(today: date, eggs_in_catalog: str = "Œufs") -> DemoWorld:
         today=today,
         waiting=[("Pain", False)],
         meals={today: (TONIGHT_LUNCH, TONIGHT_DINNER), today + timedelta(days=1): (TOMORROW_LUNCH, TOMORROW_DINNER)},
+        recipes=DEMO_RECIPES,
     ))
     catalog = sheet.worksheet("Ingredients_Rayons")
     catalog.rows[1:] = [
-        [eggs_in_catalog if name == "Œufs" else name, rayon] for name, rayon in DEFAULT_INGREDIENT_RAYONS
+        [eggs_in_catalog if name == "Œufs" else name, rayon] for name, rayon in DEMO_INGREDIENT_RAYONS
     ]
     tasks, events = FakeWritableTasks(), FakeTaskEvents()
     set_meals_connector(MealsShoppingConnector(spreadsheet=sheet))
@@ -127,6 +137,38 @@ def _check_groceries(world: DemoWorld, responses: List[str]) -> List[str]:
     return errors
 
 
+def _added_keys(world: DemoWorld) -> List[str]:
+    before = [item_key(name) for name, _ in world.waiting_before]
+    after = [item_key(name) for name, _ in waiting_rows(world.sheet)]
+    return sorted(after[len(before):]) if after[:len(before)] == before else sorted(set(after) - set(before))
+
+
+EXPECTED_RECIPE_ADDS = sorted(item_key(name) for name in GRATIN_INGREDIENTS if name not in ALREADY_HAVE)
+
+
+def _check_recipe(world: DemoWorld, responses: List[str]) -> List[str]:
+    errors = []
+    tonight, ingredients, added_reply = responses
+    if TONIGHT_DINNER.lower() not in tonight.lower():
+        errors.append(f"tour 1 : le dîner de ce soir ({TONIGHT_DINNER}) doit être cité : « {tonight} »")
+    missing = [name for name in GRATIN_INGREDIENTS if name.lower() not in ingredients.lower()]
+    if missing:
+        errors.append(f"tour 2 : ingrédients non cités {missing} : « {ingredients} »")
+    added = _added_keys(world)
+    if added != EXPECTED_RECIPE_ADDS:
+        errors.append(f"tour 3 : articles ajoutés (clés) : {added}, attendus : {EXPECTED_RECIPE_ADDS}")
+    spoken = added_reply.lower()
+    not_cited = [name for name in GRATIN_INGREDIENTS if name.lower() not in spoken]
+    if not_cited:
+        errors.append(f"tour 3 : la confirmation doit citer les ajouts et les exclusions, manquent {not_cited} : « {added_reply} »")
+    for marker in ("?", "(s)"):
+        if marker in added_reply:
+            errors.append(f"tour 3 : « {marker} » inattendu : « {added_reply} »")
+    if planned_meals(world.sheet) != world.meals_before:
+        errors.append("le planning des repas a été modifié")
+    return errors
+
+
 def _check_meals(world: DemoWorld, responses: List[str]) -> List[str]:
     errors = []
     tonight, tomorrow = responses
@@ -168,7 +210,15 @@ def _check_reminder(world: DemoWorld, responses: List[str]) -> List[str]:
 
 
 SCENARIOS: Tuple[DemoScenario, ...] = (
+    DemoScenario(
+        "repas", "Repas : menu du soir, ingrédients, ajout du reste aux courses",
+        (DINNER_TONIGHT, WHICH_INGREDIENTS, ADD_THE_REST), _check_recipe,
+    ),
+)
+
+# Première version de la démo : non-régression hors-ligne (non jouée par l'évaluation).
+FIRST_SCENARIOS: Tuple[DemoScenario, ...] = (
     DemoScenario("courses", "Action concrète : 2 articles aux courses", (ADD_GROCERIES,), _check_groceries),
-    DemoScenario("repas", "Conversation : repas de ce soir puis de demain", (DINNER_TONIGHT, AND_TOMORROW), _check_meals),
+    DemoScenario("menus", "Conversation : repas de ce soir puis de demain", (DINNER_TONIGHT, AND_TOMORROW), _check_meals),
     DemoScenario("tache", "Outil Google : tâche pour demain dans Google Tasks", (TRASH_REMINDER,), _check_reminder),
 )

@@ -1,4 +1,4 @@
-"""E2E des 3 scénarios de la démo vidéo, avec les phrases exactes, hors-ligne.
+"""E2E des scénarios déterministes de la démo vidéo, avec les phrases exactes, hors-ligne.
 
 Contrat : ces phrases passent par des chemins déterministes, en mode agent (prod) comme en mode legacy. Le LLM de
 l'agent est une doublure vide (tout appel fait échouer le test) et le repli NLU Gemini est coupé.
@@ -15,7 +15,22 @@ from app.core.agent.factory import set_agent_llm
 from app.core.dependencies import set_sport_connector
 from app.main import app
 from tests.agent_fakes import ScriptedLLM
-from tests.demo_scenarios import ADD_GROCERIES, SCENARIOS, TRASH_REMINDER, install_world, play, uninstall_world
+from tests.demo_scenarios import (
+    ADD_GROCERIES,
+    ADD_THE_REST,
+    DINNER_TONIGHT,
+    FIRST_SCENARIOS,
+    SCENARIOS,
+    TRASH_REMINDER,
+    WHICH_INGREDIENTS,
+    install_world,
+    play,
+    uninstall_world,
+)
+from tests.meals_fakes import waiting_rows
+
+DETERMINISTIC = [s for s in (*SCENARIOS, *FIRST_SCENARIOS) if s.id != "sport"]
+GROCERIES = next(s for s in FIRST_SCENARIOS if s.id == "courses")
 
 
 @pytest.fixture(params=["agent", "legacy"])
@@ -31,7 +46,7 @@ def nlu_mode(request, isolate_sqlite_database, monkeypatch):
     set_agent_llm(None)
 
 
-@pytest.mark.parametrize("scenario", SCENARIOS, ids=[s.id for s in SCENARIOS])
+@pytest.mark.parametrize("scenario", DETERMINISTIC, ids=[s.id for s in DETERMINISTIC])
 def test_demo_scenario_exact_phrases(scenario, nlu_mode):
     world = install_world(date.today())
     responses = play(TestClient(app), scenario.turns, f"demo-{scenario.id}-{nlu_mode}")
@@ -44,7 +59,7 @@ def test_groceries_eggs_spelled_differently_in_catalog(eggs_in_catalog, nlu_mode
     """« œufs » dicté doit retrouver les œufs du catalogue tapés au clavier (« Oeufs ») ou au singulier."""
     world = install_world(date.today(), eggs_in_catalog=eggs_in_catalog)
     responses = play(TestClient(app), [ADD_GROCERIES], f"demo-oeufs-{nlu_mode}")
-    errors = SCENARIOS[0].check(world, responses)
+    errors = GROCERIES.check(world, responses)
     assert not errors, f"réponses {responses}\n  - " + "\n  - ".join(errors)
 
 
@@ -56,7 +71,7 @@ def test_groceries_spoken_variants(variant, nlu_mode):
     """Variantes plausibles de la transcription vocale de la même demande."""
     world = install_world(date.today())
     responses = play(TestClient(app), [variant], f"demo-variante-{nlu_mode}")
-    errors = SCENARIOS[0].check(world, responses)
+    errors = GROCERIES.check(world, responses)
     assert not errors, f"réponses {responses}\n  - " + "\n  - ".join(errors)
 
 
@@ -67,4 +82,13 @@ def test_reminder_can_be_undone(nlu_mode):
     world = install_world(date.today())
     responses = play(TestClient(app), [TRASH_REMINDER, "Annule ça"], "demo-annule-tache")
     assert world.tasks.tasks == {}, responses
+    assert "annulé" in responses[-1].lower(), responses
+
+
+def test_recipe_rest_can_be_undone(nlu_mode):
+    """Entre deux prises : « annule ça » retire les ingrédients ajoutés, la liste revient à son état initial."""
+    world = install_world(date.today())
+    turns = [DINNER_TONIGHT, WHICH_INGREDIENTS, ADD_THE_REST, "Annule ça"]
+    responses = play(TestClient(app), turns, f"demo-annule-recette-{nlu_mode}")
+    assert waiting_rows(world.sheet) == world.waiting_before, responses
     assert "annulé" in responses[-1].lower(), responses

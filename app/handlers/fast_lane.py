@@ -15,6 +15,8 @@ FAST_LANE_INTENTS = frozenset({
     IntentType.GET_SHOPPING_LIST,
     IntentType.GET_MEAL_PLAN,
     IntentType.CLEAR_SHOPPING_LIST,
+    IntentType.GET_RECIPE_INGREDIENTS,
+    IntentType.ADD_RECIPE_INGREDIENTS,
 })
 
 _ACTION_VERBS = (
@@ -68,6 +70,8 @@ def is_fast_lane(parsed: ParsedIntent, query: str) -> bool:
             return not _ACTION.search(text) and not _MEAL_BEYOND_ONE_SLOT.search(text)
         case IntentType.ADD_TASK:
             return parse_simple_reminder(text) is not None
+        case IntentType.GET_RECIPE_INGREDIENTS | IntentType.ADD_RECIPE_INGREDIENTS:
+            return parsed.parameters.get("from_context") is True  # relance sur la recette dont on vient de parler
         case IntentType.CLEAR_SHOPPING_LIST:
             return bool(_PLAIN_CLEAR.match(text))
         case _:
