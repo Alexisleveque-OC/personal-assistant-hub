@@ -26,6 +26,7 @@ from app.core.dependencies import (
 from app.core.session_manager import get_session_manager
 from app.core.agent.tools.meals_models import ShoppingAddedUndo
 from app.core.agent.undo import UndoJournal
+from app.core.trophy_watch import TrophyWatch, trophy_announcement
 from app.handlers.meals_handler import handle_meals_intent
 from app.handlers.sport_handler import handle_sport_intent
 from app.handlers.second_brain_handler import handle_second_brain_intent
@@ -123,6 +124,8 @@ async def interact(
 
     # 0. Réponse à une question « dans quel rayon ? » en attente : traitée par le code, sans LLM
     rayon_reply = await handle_rayon_reply(normalized_query, session_id, session_ctx, connector)
+
+    trophy_watch = TrophyWatch(sport_connector)  # séances avant le tour : trophées débloqués annoncés à la fin
 
     # 1. Analyse locale déterministe
     parsed = intent_parser.parse(normalized_query, context=session_ctx)
@@ -246,6 +249,13 @@ async def interact(
         data["undo_batch_id"] = UndoJournal(get_database_manager()).record(
             session_id, [ShoppingAddedUndo(items=added_from_recipe)],
         )
+
+    new_trophies = trophy_watch.newly_unlocked()
+    if new_trophies:
+        spoken = f"{spoken} {trophy_announcement(new_trophies)}"
+        data["trophees_debloques"] = [
+            {"id": b.id, "title": b.title, "description": b.description, "icon": b.icon} for b in new_trophies
+        ]
 
     if rayon_reply is not None:
         # Réponse sans rapport : articles mis de côté (rayon à trier), puis la nouvelle demande a été traitée.

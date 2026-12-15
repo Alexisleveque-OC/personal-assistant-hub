@@ -239,6 +239,8 @@ def _secrets(realised: List[SportSession]) -> List[SportBadge]:
                 "Une réponse à la vie, l'univers et le reste...", "or", any(_is_42(s) for s in realised)),
         _secret("secret_palindrome", "Palindrome 🔁", "Une distance qui se lit dans les deux sens (ex. 12,21 km)",
                 "🔁", "🔁", "À l'endroit comme à l'envers...", "argent", any(_is_palindrome_distance(s) for s in realised)),
+        _secret("secret_star_tournage", "Star du Tournage 🎬", "Raconter sa séance devant une caméra", "🎬", "🎬",
+                "Silence, ça tourne...", "argent", _any_keyword(realised, ["caméra", "camera", "tournage"])),
         _secret("secret_29_fevrier", "Jour Bonus 🐸", "Courir un 29 février", "🐸", "🐸",
                 "Un jour qui n'existe qu'une année sur quatre...", "or", on(2, 29)),
     ]
