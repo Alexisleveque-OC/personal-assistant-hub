@@ -6,38 +6,46 @@ Branche : `feat/demo-cv-scenarios` (depuis `main`). La roadmap précédente (Pha
 Filmer Otis 60-90 s pour un CV (poste orienté IA) : 3 parcours qui marchent 10 fois sur 10, pas tout Otis.
 Hors périmètre : temps de chargement au lancement (noté au journal pour après).
 
-| # | Phrase(s) exacte(s) | Attendu |
-|---|---|---|
-| 1 | « Ajoute du lait et des œufs à la liste de courses. » | 2 articles distincts ajoutés, confirmation orale qui cite les deux |
-| 2 | « Qu'est-ce qu'on mange ce soir ? » puis « Et demain ? » | le 2e tour comprend qu'on parle toujours des repas |
-| 3 | « Rappelle-moi de sortir les poubelles demain soir. » | tâche créée avec la bonne date dans Google Tasks |
+Version 2 des scénarios (demandée par Alexis le 15/12) : montrer aussi le sport et ses trophées, finir sur une touche d'humour.
 
-Les phrases sont figées dans `tests/demo_scenarios.py`.
+| # | Phrase(s) exacte(s) | Attendu | Chemin |
+|---|---|---|---|
+| Repas | « Qu'est-ce qu'on mange ce soir ? » → « Il me faut quoi comme ingrédients ? » → « J'ai déjà le beurre et le lait, tu peux ajouter le reste ? » | menu du soir, ingrédients, ajout du reste aux courses (puis onglet Courses avec les cases) | déterministe |
+| Sport | « Prépare-moi une séance de fractionné pour ce soir, objectif : 10 km en moins de 50 minutes. » → « J'ai fini ma séance : RPE 7, météo 3. Remarque : séance racontée devant la caméra. » | séance planifiée avec programme, validée, trophée « Star du Tournage 🎬 » annoncé | **Gemini** (vitrine IA), mesuré |
+| Entretien | « Planifie un entretien d'embauche avec vous, lundi à 10 h. » | tâche + événement Agenda lundi 10 h, réplique « Je m'occupe du café, tu t'occupes de les convaincre. » | déterministe |
 
-## Audit (code de `main` au 15/12, prod en `NLU_MODE=agent`)
-Hypothèse : la prod est en mode agent (variable GitHub `NLU_MODE` illisible depuis la session ; le golden set l'indique). Les 3 scénarios ont été rendus fiables dans les deux modes.
+Les phrases sont figées dans `tests/demo_scenarios.py`. Les 3 scénarios de la v1 (lait et œufs, « et demain ? », poubelles) restent en non-régression (`FIRST_SCENARIOS`).
 
-1. **Courses.** Regex (`intent_parser`, règle 6) → voie rapide → `meals_handler` → `MealsShoppingConnector`. La phrase exacte passait déjà ; les échecs venaient d'à côté :
-   - **cause principale** : `_normalize` (NFKD) ne décompose pas la ligature « œ » et la recherche du rayon ignorait le pluriel. « oeufs » tapé contre un catalogue « Œufs » (ou « œufs » dicté contre « Oeufs », « œuf » contre « Œufs ») = article inconnu → question « dans quel rayon ? » → l'article n'est **pas ajouté**. Même effet côté agent (`MealsTools` utilise le même `resolve_rayon`) ;
-   - « Otis, ajoute… » était compris comme « lire la liste » (regex ancrée sur le verbe), et la virgule passait pour une 2e action (sortie de la voie rapide) ;
-   - « à ma liste de courses » donnait un article « œufs à ma liste de courses » ;
-   - la confirmation « 2 article(s) … : Lait, Œufs. » était lue telle quelle par la synthèse vocale.
-2. **Repas.** Tour 1 : regex → voie rapide → `meals_handler`. Tour 2 : « Et demain ? » = intention inconnue → **agent Gemini** (avec l'historique) en mode agent, repli NLU Gemini en legacy. Rien de déterministe : dépend du LLM (et « Et demain ? » est ambigu : midi, soir, journée ?).
-3. **Tâche.** Regex `ADD_TASK` → en mode agent, **toujours Gemini** (titre, échéance, et tentation de fixer une heure pour « soir » ou de poser une question). En mode legacy : réponse **fictive** « Tâche enregistrée » sans rien écrire.
+## Audit v1 (code de `main` au 15/12, prod en `NLU_MODE=agent`)
+Hypothèse : la prod est en mode agent (variable GitHub `NLU_MODE` illisible depuis la session ; le golden set l'indique).
 
-Aucun scénario ne demandait de choix structurant (dépendance, schéma SQLite, service) : pas de scénario de remplacement.
+1. **Courses.** Rayon introuvable pour « œufs »/« oeufs » (ligature, pluriel) → article non ajouté ; « Otis, ajoute… » et « à ma liste » mal compris ; « (s) » lu par la synthèse vocale.
+2. **Repas.** « Et demain ? » partait à Gemini, sans garantie.
+3. **Tâche.** En mode agent, toujours Gemini ; en legacy, réponse fictive sans écriture.
+
+## Audit v2
+- « Il me faut quoi comme ingrédients ? » et « J'ai déjà le beurre et le lait, tu peux ajouter le reste ? » : intention inconnue → Gemini.
+- La confirmation d'ajout d'une recette disait « (4 article(s) en attente) » sans citer les articles ; l'ajout par le flux regex n'était pas annulable.
+- « Planifie un entretien d'embauche … lundi à 10 h » était classé **repas** (SET_MEAL_PLAN).
+- Trophées : calculés à la volée depuis l'historique des séances, rien n'est stocké ; Otis ne signalait aucun déblocage. Détection possible sans schéma : comparer les trophées avant et après le tour (~4 ms pour 300 séances, et seulement si les séances ont changé).
+- Aucun choix structurant (dépendance, schéma SQLite, service externe).
 
 ## Étapes
-- [x] 1. Tests E2E des 3 scénarios, phrases exactes, hors-ligne, modes agent et legacy, LLM interdit (`tests/test_e2e_demo_scenarios.py`).
-- [x] 2. Courses : rayon retrouvé malgré « œ »/« oe » et singulier/pluriel ; « Otis, » en tête et « à ma liste » compris ; confirmation lisible à voix haute.
-- [x] 3. Repas : relance datée (« et demain ? », « et ce midi ? », « et pour jeudi ? ») juste après une question de menu, comprise sans LLM, en reprenant le moment demandé (`app/handlers/meal_follow_up.py`).
-- [x] 4. Tâche : rappel simple (action courte + jour simple) écrit dans Google Tasks sans LLM, via les outils de l'agent (même annulation, « Dernières actions ») ; tout le reste reste à l'agent (`app/handlers/task_handler.py`).
-- [x] 5. Script d'évaluation N passages contre le vrai Gemini, connecteurs Google simulés (`scripts/eval_demo_scenarios.py`) ; option `--sans-voie-rapide` pour mesurer le LLM seul.
+- [x] 1. v1 : E2E des 3 scénarios, phrases exactes, hors-ligne, modes agent et legacy, LLM interdit.
+- [x] 2. v1 : courses (rayon œ/oe et pluriel, « Otis, », « ma liste », confirmation lisible).
+- [x] 3. v1 : relance datée « et demain ? » sans LLM (`app/handlers/meal_follow_up.py`).
+- [x] 4. v1 : rappel simple écrit dans Google Tasks sans LLM (`app/handlers/task_handler.py`).
+- [x] 5. Script d'évaluation N passages contre le vrai Gemini, connecteurs Google simulés (`scripts/eval_demo_scenarios.py`).
 - [x] 6. Workflow manuel `.github/workflows/eval-demo.yml` (secret `GEMINI_API_KEY` seul ; `deploy.yml` inchangé).
-- [ ] 7. Lancer le workflow après merge (10 passages) et noter les taux ici ; option `sans_voie_rapide` pour documenter l'instabilité du LLM seul.
-- [ ] 8. Répétition et tournage sur le téléphone (gestes dans la PR, section « À vérifier en prod »).
+- [x] 7. v2 Repas : ingrédients et « ajoute le reste » sur la recette en contexte, sans LLM ; confirmation qui cite les articles ; annulable.
+- [x] 8. v2 Entretien : rendez-vous avec jour et heure → tâche + événement Agenda sans LLM ; réplique fixe pour un entretien d'embauche.
+- [x] 9. v2 Trophées : « Star du Tournage 🎬 » (secret) ; Otis annonce tout trophée débloqué pendant le tour ; toast PWA « Voir ».
+- [x] 10. v2 Sport : règles du prompt (séance avec objectif, validation de la séance prévue) ; carnet de démo ; E2E avec Gemini scripté.
+- [ ] 11. Lancer le workflow après merge (10 passages) et noter les taux ici. Si le sport n'est pas à 10/10, rendre ce chemin déterministe.
+- [ ] 12. Répétition et tournage sur le téléphone (gestes dans la PR, section « À vérifier en prod »).
 
 ## Décisions (agent, à valider dans la PR)
-- Chemins déterministes plutôt que relances du LLM pour les 3 phrases ; Gemini garde tout ce qui sort du cas simple.
-- « Ce soir ? » puis « Et demain ? » = **demain soir** (moment repris du tour précédent).
-- Rappel « demain soir » sans heure : tâche datée de demain, titre « Sortir les poubelles (soir) » (Google Tasks ne garde que le jour), **pas** d'événement Agenda à une heure inventée.
+- Repas et entretien déterministes ; sport laissé à Gemini (choix d'Alexis), mesuré par l'évaluation.
+- « Ce soir ? » puis « Et demain ? » = **demain soir**. Rappel « demain soir » sans heure : tâche datée, pas d'événement à heure inventée.
+- Trophées : annonce orale + toast, rien de stocké ; plusieurs trophées d'un coup : titres seuls. Une annulation qui reverrouille n'annonce rien.
+- « Star du Tournage » est un trophée **secret** (🔒 « Silence, ça tourne... » tant qu'il n'est pas débloqué), déclenché par « caméra », « camera » ou « tournage » dans la remarque d'une séance réalisée.
