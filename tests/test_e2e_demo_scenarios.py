@@ -1,0 +1,70 @@
+"""E2E des 3 scénarios de la démo vidéo, avec les phrases exactes, hors-ligne.
+
+Contrat : ces phrases passent par des chemins déterministes, en mode agent (prod) comme en mode legacy. Le LLM de
+l'agent est une doublure vide (tout appel fait échouer le test) et le repli NLU Gemini est coupé.
+"""
+from datetime import date
+from unittest.mock import patch
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.config import settings
+from app.connectors.sqlite.sport_connector import SqlSportConnector
+from app.core.agent.factory import set_agent_llm
+from app.core.dependencies import set_sport_connector
+from app.main import app
+from tests.agent_fakes import ScriptedLLM
+from tests.demo_scenarios import ADD_GROCERIES, SCENARIOS, TRASH_REMINDER, install_world, play, uninstall_world
+
+
+@pytest.fixture(params=["agent", "legacy"])
+def nlu_mode(request, isolate_sqlite_database, monkeypatch):
+    monkeypatch.setattr(settings, "nlu_mode", request.param)
+    set_sport_connector(SqlSportConnector(db_manager=isolate_sqlite_database))
+    set_agent_llm(ScriptedLLM([]))  # aucun tour scripté : un appel au LLM ferait échouer le test
+    with patch("app.main.get_nlu_service", return_value=None), \
+         patch("app.routers.interact.get_nlu_service", return_value=None):
+        yield request.param
+    uninstall_world()
+    set_sport_connector(None)
+    set_agent_llm(None)
+
+
+@pytest.mark.parametrize("scenario", SCENARIOS, ids=[s.id for s in SCENARIOS])
+def test_demo_scenario_exact_phrases(scenario, nlu_mode):
+    world = install_world(date.today())
+    responses = play(TestClient(app), scenario.turns, f"demo-{scenario.id}-{nlu_mode}")
+    errors = scenario.check(world, responses)
+    assert not errors, f"[{scenario.id} / {nlu_mode}] réponses {responses}\n  - " + "\n  - ".join(errors)
+
+
+@pytest.mark.parametrize("eggs_in_catalog", ["Oeufs", "Œuf", "oeuf"])
+def test_groceries_eggs_spelled_differently_in_catalog(eggs_in_catalog, nlu_mode):
+    """« œufs » dicté doit retrouver les œufs du catalogue tapés au clavier (« Oeufs ») ou au singulier."""
+    world = install_world(date.today(), eggs_in_catalog=eggs_in_catalog)
+    responses = play(TestClient(app), [ADD_GROCERIES], f"demo-oeufs-{nlu_mode}")
+    errors = SCENARIOS[0].check(world, responses)
+    assert not errors, f"réponses {responses}\n  - " + "\n  - ".join(errors)
+
+
+@pytest.mark.parametrize("variant", [
+    "Otis, ajoute du lait et des œufs à la liste de courses.",
+    "ajoute du lait et des oeufs à ma liste de courses",
+])
+def test_groceries_spoken_variants(variant, nlu_mode):
+    """Variantes plausibles de la transcription vocale de la même demande."""
+    world = install_world(date.today())
+    responses = play(TestClient(app), [variant], f"demo-variante-{nlu_mode}")
+    errors = SCENARIOS[0].check(world, responses)
+    assert not errors, f"réponses {responses}\n  - " + "\n  - ".join(errors)
+
+
+def test_reminder_can_be_undone(nlu_mode):
+    """« Annule ça » juste après le rappel supprime la tâche créée (journal d'annulation de l'agent)."""
+    if nlu_mode != "agent":
+        pytest.skip("Annulation des tâches : journal de l'agent, mode agent uniquement.")
+    world = install_world(date.today())
+    responses = play(TestClient(app), [TRASH_REMINDER, "Annule ça"], "demo-annule-tache")
+    assert world.tasks.tasks == {}, responses
+    assert "annulé" in responses[-1].lower(), responses
