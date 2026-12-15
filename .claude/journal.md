@@ -8,11 +8,11 @@
 - Points d'attention : dépôt public (aucun ID de Sheet ni secret) ; les tests ne doivent jamais toucher les vrais Sheets.
 
 ## État actuel
-- `main` = prod (dernier merge le 26/11 : Phase 10 Budget, import Swile). 1741 tests verts, 65 ignorés (branche démo : 1875 verts, 67 ignorés) (clés réelles absentes ; E2E Chromium ignorés hors CI).
+- `main` = prod (dernier merge le 26/11 : Phase 10 Budget, import Swile). 1741 tests verts, 65 ignorés (branche démo : 1886 verts, 67 ignorés) (clés réelles absentes ; E2E Chromium ignorés hors CI).
 - Base SQLite de prod répliquée par Litestream ; NLU commutable `legacy|agent` (variable GitHub `NLU_MODE`).
 - Dev depuis le téléphone en place (PR #2) : sessions cloud, règles agent autonomes, journal versionné.
 - Attention : la branche par défaut du dépôt GitHub est `feat/meals-shopping-connector` (ancienne) au lieu de `main`.
-- Démo vidéo CV (branche `feat/demo-cv-scenarios`, PR #4) : scénarios v2/v3 = repas (soir vide → Gemini propose un plat fromager du carnet → « ok pour une tartiflette » → ingrédients → « ajoute le reste »), sport (séance préparée puis validée par Gemini, trophée « Star du Tournage » annoncé) et entretien d'embauche avec réplique ; v1 gardée en non-régression. Script + workflow manuel d'évaluation contre le vrai Gemini. Otis annonce désormais les trophées débloqués (voix + toast). Voir `ROADMAP.md`.
+- Démo vidéo CV (branche `feat/demo-cv-scenarios`, PR #4) : scénarios v2/v3 = repas (soir vide → Gemini propose un plat fromager du carnet → « ok pour une tartiflette » → ingrédients → « ajoute le reste »), sport (séance préparée puis validée par Gemini, trophée « Star du Tournage » annoncé) et entretien d'embauche avec réplique ; v1 gardée en non-régression. Script + workflow manuel d'évaluation contre le vrai Gemini. Otis annonce désormais les trophées débloqués (voix + toast). Une question posée depuis l'accueil ouvre le fil de conversation (SW v61). Voir `ROADMAP.md`.
 - Problèmes signalés par Alexis (14/12, à revérifier sur le code actuel) :
   - Otis met près d'une minute à se lancer (soupçons : module de traitement vocal chargé au démarrage, gros volume de données, démarrage à froid Cloud Run).
   - Compréhension du langage naturel encore peu fiable (ex : plusieurs articles de courses dans une phrase).
@@ -28,6 +28,11 @@
 - [ ] Mettre à jour les actions GitHub (Node 20 déprécié).
 
 ## Historique des sessions
+### 2026-12-15 15:00 — Démo vidéo CV : mot d'éveil et fil ouvert depuis l'accueil
+- Fait : `sheetForQuery` (`ui_shell.js`) + événement `otis-query` envoyé par `sendInteraction`/`sendAudioInteraction` → la coquille ouvre la feuille Conversation si l'on est sur l'accueil ; rattrapage hors-ligne exclu ; SW v61. E2E navigateur ajouté ; E2E « Approfondir » adapté (réponse simulée, aucun appel Claude). Script vidéo (Claude Doc) : intro Otis fermé, « Otis » + bip pour la 1re phrase, puis appui micro.
+- Décisions : le fil s'ouvre dès l'envoi (on voit la question et l'attente), pour toute question posée depuis l'accueil.
+- Fichiers touchés : `app/static/js/{ui_shell,app_shell}.js`, `app/static/js/views/chat_view.js`, `app/static/sw.js`, tests.
+- Suite : merge, évaluation (10 passages), répétition avec le mot d'éveil, tournage.
 ### 2026-12-15 13:00 — Démo vidéo CV v3 : repas choisi par Gemini dans le vrai carnet
 - Fait : outil agent `list_recipes` ; règles du prompt « proposer parmi mes recettes » et « ok pour X » ; plat lu ou prévu par l'agent retenu comme plat en contexte (ingrédients et « ajoute le reste » sans LLM) ; « j'ai X, ajoute le reste » sans « déjà » ; repas vide dit « rien de prévu pour l'instant » ; en mode agent, l'ajout d'ingrédients passe par le journal seul (deux « annule ça » remettent la prise à zéro).
 - Décisions : Gemini pour les tours 2-3 du repas (demande d'Alexis : prouver que l'appli marche sur ses vraies recettes) ; expert Claude non montré dans la vidéo (recommandation, voir PR).
