@@ -269,7 +269,8 @@ async def handle_meals_intent(
                         spoken = f"C'est noté, j'ai ajouté {added_items[0].item} à votre liste de courses."
                     else:
                         names = [it.item for it in added_items]
-                        spoken = f"C'est noté, j'ai ajouté {len(added_items)} article(s) à votre liste de courses : {', '.join(names)}."
+                        listed = f"{', '.join(names[:-1])} et {names[-1]}"  # lu à voix haute : ni « (s) » ni virgule finale
+                        spoken = f"C'est noté, j'ai ajouté {len(added_items)} articles à votre liste de courses : {listed}."
 
                     if warnings:
                         spoken += f" ({'; '.join(warnings)})"

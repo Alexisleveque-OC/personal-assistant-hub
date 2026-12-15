@@ -122,6 +122,8 @@ def _check_groceries(world: DemoWorld, responses: List[str]) -> List[str]:
             errors.append(f"la confirmation doit citer « {word} » : « {responses[-1]} »")
     if "?" in responses[-1]:
         errors.append(f"question inattendue : « {responses[-1]} »")
+    if "(s)" in responses[-1]:
+        errors.append(f"« (s) » serait lu tel quel par la synthèse vocale : « {responses[-1]} »")
     return errors
 
 
