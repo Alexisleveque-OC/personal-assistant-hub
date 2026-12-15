@@ -12,12 +12,14 @@
 - Base SQLite de prod répliquée par Litestream ; NLU commutable `legacy|agent` (variable GitHub `NLU_MODE`).
 - Dev depuis le téléphone en place (PR #2) : sessions cloud, règles agent autonomes, journal versionné.
 - Attention : la branche par défaut du dépôt GitHub est `feat/meals-shopping-connector` (ancienne) au lieu de `main`.
+- Démo vidéo CV (branche `feat/demo-cv-scenarios`, PR ouverte le 15/12) : 3 parcours rendus déterministes et testés (courses, repas « et demain ? », rappel Google Tasks) ; script + workflow manuel d'évaluation contre le vrai Gemini. Voir `ROADMAP.md`.
 - Problèmes signalés par Alexis (14/12, à revérifier sur le code actuel) :
   - Otis met près d'une minute à se lancer (soupçons : module de traitement vocal chargé au démarrage, gros volume de données, démarrage à froid Cloud Run).
   - Compréhension du langage naturel encore peu fiable (ex : plusieurs articles de courses dans une phrase).
 - Actions GitHub sur Node 20 (déprécié) : à mettre à jour.
 
 ## À faire
+- [ ] Démo CV : après merge, lancer le workflow « Évaluation démo vidéo » (10 passages, puis `sans_voie_rapide`) et reporter les taux dans `ROADMAP.md` ; répéter les gestes de la PR sur le téléphone avant de filmer.
 - [ ] Passer la branche par défaut du dépôt sur `main` (réglage GitHub, à faire par Alexis).
 - [ ] Lenteur au lancement : mesurer la cause avant de corriger (pistes : UI depuis le cache, démarrage serveur allégé, réveil planifié en journée, en restant gratuit).
 - [ ] Notifications push, d'abord au déblocage d'un trophée (sport, tâches) ; rendre le système de trophées plus clair.
@@ -26,6 +28,12 @@
 - [ ] Mettre à jour les actions GitHub (Node 20 déprécié).
 
 ## Historique des sessions
+### 2026-12-15 09:30 — Démo vidéo CV : 3 parcours fiables à 100 %
+- Fait : audit des 3 scénarios ; cause principale des ajouts multiples ratés = « œ »/« oe » et singulier/pluriel non reconnus dans le catalogue des rayons (article posé en question, pas ajouté) ; « Otis, » et « à ma liste » compris ; relance « Et demain ? » et rappel simple rendus déterministes (sans LLM) ; E2E phrases exactes (modes agent et legacy) ; `scripts/eval_demo_scenarios.py` + workflow manuel `eval-demo.yml`.
+- Décisions : chemins déterministes plutôt que relances du LLM ; « ce soir » puis « et demain » = demain soir ; rappel « demain soir » = tâche datée, titre « … (soir) », sans heure inventée. `deploy.yml` non modifié.
+- Constat : `item_key` du golden set transforme « Lait » en « it » (article « la » retiré sans espace) ; sans effet sur les verdicts, non corrigé. Le flux legacy répond encore « Tâche enregistrée » sans écrire pour les rappels non simples.
+- Fichiers touchés : `app/connectors/sheets/meals_connector.py`, `app/core/intent_parser.py`, `app/handlers/{fast_lane,meal_follow_up,task_handler,meals_handler}.py`, `app/routers/interact.py`, `app/core/agent/factory.py`, `scripts/eval_demo_scenarios.py`, `.github/workflows/eval-demo.yml`, `ROADMAP.md`, tests.
+- Suite : Alexis merge, lance le workflow d'évaluation, répète puis filme.
 ### 2026-12-15 09:10 — Mettre en place le dev d'Otis depuis le téléphone
 - Fait : `CLAUDE.md` (importe AGENTS.md), hook `SessionStart` + `scripts/cloud_session_setup.sh` ; règles globales d'Alexis fusionnées dans AGENTS.md (§4 à §13), en gardant modularité, README de fin de phase, roadmap par feature et validation LLM réelle.
 - Décisions : agent autonome jusqu'à la PR, Alexis valide en mergeant et teste en prod (remplace les décisions des 27-28/10 où l'agent mergeait seul). Arrêt avant de coder seulement pour les choix structurants (dépendance, service externe, schéma SQLite, périmètre). Journal versionné car les sessions cloud repartent d'un clone neuf. Pas de déploiement de preview : une seconde instance écrirait dans la même réplique Litestream que la prod.
