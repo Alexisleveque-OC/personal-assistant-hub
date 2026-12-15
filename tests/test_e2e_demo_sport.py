@@ -88,3 +88,10 @@ def test_demo_sport_history_is_refused_outside_the_temp_dir(monkeypatch):
 
     with pytest.raises(RuntimeError, match="hors du dossier temporaire"):
         seed_sport_history(FakeDb(), paris_today())
+
+
+def test_two_undos_reset_the_take(world):
+    """Entre deux prises : deux « annule ça » retirent la validation puis la séance planifiée."""
+    client = TestClient(app)
+    play(client, [SPORT_PLAN, SPORT_DONE, "Annule ça", "Annule ça"], "demo-sport-reprise")
+    assert sessions_on(world.sport_db, paris_today()) == []
