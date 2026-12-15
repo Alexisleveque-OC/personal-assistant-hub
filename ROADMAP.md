@@ -12,7 +12,7 @@ Version 3 du repas (même jour) : partir d'une soirée vide et laisser Gemini ch
 | # | Phrase(s) exacte(s) | Attendu | Chemin |
 |---|---|---|---|
 | Repas | « Qu'est-ce qu'on mange ce soir ? » (rien de prévu) → « Ah… Propose-moi un repas chaud parmi mes recettes, j'aurais bien fait un truc avec beaucoup de fromage ! » → « Ok pour une tartiflette ! » → « Il me faut quoi comme ingrédients ? » → « Ok, j'ai déjà les pommes de terre, ajoute le reste. » | plat proposé **dans le carnet**, prévu ce soir, ingrédients, ajout du reste (puis onglet Courses) | tours 2-3 **Gemini**, le reste déterministe |
-| Sport | « Prépare-moi une séance de fractionné pour ce soir, objectif : 10 km en moins de 50 minutes. » → « J'ai fini ma séance : RPE 7, météo 3. Remarque : séance racontée devant la caméra. » | séance planifiée avec programme, validée, trophée « Star du Tournage 🎬 » annoncé | **Gemini** (vitrine IA), mesuré |
+| Sport | « Prépare-moi une sortie longue de 10 km en 1 h pour ce soir. » → « J'ai fini ma séance en 59 minutes 30 : RPE 7, météo 3. Remarque : séance racontée devant la caméra. » | séance planifiée avec programme, validée, trophée « Star du Tournage 🎬 » annoncé | **Gemini** (vitrine IA), mesuré |
 | Entretien | « Planifie un entretien d'embauche avec vous, lundi à 10 h. » | tâche + événement Agenda lundi 10 h, réplique « Je m'occupe du café, tu t'occupes de les convaincre. » | déterministe |
 
 Les phrases sont figées dans `tests/demo_scenarios.py`. Les 3 scénarios de la v1 (lait et œufs, « et demain ? », poubelles) restent en non-régression (`FIRST_SCENARIOS`).
@@ -44,6 +44,7 @@ Hypothèse : la prod est en mode agent (variable GitHub `NLU_MODE` illisible dep
 - [x] 10. v2 Sport : règles du prompt (séance avec objectif, validation de la séance prévue) ; carnet de démo ; E2E avec Gemini scripté.
 - [x] 10 bis. v3 Repas : outil `list_recipes` pour Gemini, règles « proposer parmi mes recettes » et « ok pour X », plat choisi par Gemini repris sans LLM par les tours suivants.
 - [x] 10 ter. Mot d'éveil dans la vidéo : une question posée depuis l'accueil ouvre le fil de conversation (question puis réponse) ; script vidéo : « Otis », bip, première phrase, puis appui micro.
+- [x] 10 quater. Sport plus réaliste (demande d'Alexis) : sortie longue de 10 km en 1 h, réussie en 59 min 30 ; le prompt range distance et durée dites dans la séance, la durée réelle remplace la prévue.
 - [ ] 11. Lancer le workflow après merge (10 passages) et noter les taux ici. Si repas ou sport ne sont pas à 10/10, renforcer le prompt ou rendre le tour fautif déterministe.
 - [ ] 12. Répétition et tournage sur le téléphone (gestes dans la PR, section « À vérifier en prod »).
 
