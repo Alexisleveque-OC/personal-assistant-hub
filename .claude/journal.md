@@ -32,6 +32,7 @@
 - Fait : `sheetForQuery` (`ui_shell.js`) + événement `otis-query` envoyé par `sendInteraction`/`sendAudioInteraction` → la coquille ouvre la feuille Conversation si l'on est sur l'accueil ; rattrapage hors-ligne exclu ; SW v61. E2E navigateur ajouté ; E2E « Approfondir » adapté (réponse simulée, aucun appel Claude). Script vidéo (Claude Doc) : intro Otis fermé, « Otis » + bip pour la 1re phrase, puis appui micro.
 - Décisions : le fil s'ouvre dès l'envoi (on voit la question et l'attente), pour toute question posée depuis l'accueil.
 - Fichiers touchés : `app/static/js/{ui_shell,app_shell}.js`, `app/static/js/views/chat_view.js`, `app/static/sw.js`, tests.
+- Sport rendu plus réaliste (demande d'Alexis) : « sortie longue de 10 km en 1 h », validée « en 59 minutes 30 » ; règle du prompt pour distance/durée dites et durée réelle ; seul « Star du Tournage » se débloque sur le carnet de démo.
 - Suite : merge, évaluation (10 passages), répétition avec le mot d'éveil, tournage.
 ### 2026-12-15 13:00 — Démo vidéo CV v3 : repas choisi par Gemini dans le vrai carnet
 - Fait : outil agent `list_recipes` ; règles du prompt « proposer parmi mes recettes » et « ok pour X » ; plat lu ou prévu par l'agent retenu comme plat en contexte (ingrédients et « ajoute le reste » sans LLM) ; « j'ai X, ajoute le reste » sans « déjà » ; repas vide dit « rien de prévu pour l'instant » ; en mode agent, l'ajout d'ingrédients passe par le journal seul (deux « annule ça » remettent la prise à zéro).
