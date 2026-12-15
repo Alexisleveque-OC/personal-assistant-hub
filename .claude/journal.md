@@ -12,14 +12,14 @@
 - Base SQLite de prod répliquée par Litestream ; NLU commutable `legacy|agent` (variable GitHub `NLU_MODE`).
 - Dev depuis le téléphone en place (PR #2) : sessions cloud, règles agent autonomes, journal versionné.
 - Attention : la branche par défaut du dépôt GitHub est `feat/meals-shopping-connector` (ancienne) au lieu de `main`.
-- Démo vidéo CV (branche `feat/demo-cv-scenarios`, PR #4) : scénarios v2 = repas (menu → ingrédients → « ajoute le reste »), sport (séance préparée puis validée par Gemini, trophée « Star du Tournage » annoncé) et entretien d'embauche avec réplique ; v1 gardée en non-régression. Script + workflow manuel d'évaluation contre le vrai Gemini. Otis annonce désormais les trophées débloqués (voix + toast). Voir `ROADMAP.md`.
+- Démo vidéo CV (branche `feat/demo-cv-scenarios`, PR #4) : scénarios v2/v3 = repas (soir vide → Gemini propose un plat fromager du carnet → « ok pour une tartiflette » → ingrédients → « ajoute le reste »), sport (séance préparée puis validée par Gemini, trophée « Star du Tournage » annoncé) et entretien d'embauche avec réplique ; v1 gardée en non-régression. Script + workflow manuel d'évaluation contre le vrai Gemini. Otis annonce désormais les trophées débloqués (voix + toast). Voir `ROADMAP.md`.
 - Problèmes signalés par Alexis (14/12, à revérifier sur le code actuel) :
   - Otis met près d'une minute à se lancer (soupçons : module de traitement vocal chargé au démarrage, gros volume de données, démarrage à froid Cloud Run).
   - Compréhension du langage naturel encore peu fiable (ex : plusieurs articles de courses dans une phrase).
 - Actions GitHub sur Node 20 (déprécié) : à mettre à jour.
 
 ## À faire
-- [ ] Démo CV : après merge, lancer le workflow « Évaluation démo vidéo » (10 passages) et reporter les taux dans `ROADMAP.md` ; si le sport (Gemini) n'est pas à 10/10, rendre ce chemin déterministe ; répéter les gestes de la PR sur le téléphone avant de filmer.
+- [ ] Démo CV : après merge, lancer le workflow « Évaluation démo vidéo » (10 passages) et reporter les taux dans `ROADMAP.md` ; si repas ou sport (Gemini) ne sont pas à 10/10, corriger le tour fautif ; répéter les gestes de la PR sur le téléphone avant de filmer.
 - [ ] Passer la branche par défaut du dépôt sur `main` (réglage GitHub, à faire par Alexis).
 - [ ] Lenteur au lancement : mesurer la cause avant de corriger (pistes : UI depuis le cache, démarrage serveur allégé, réveil planifié en journée, en restant gratuit).
 - [ ] Notifications push au déblocage d'un trophée (l'annonce orale et le toast existent depuis la démo) ; rendre le système de trophées plus clair.
@@ -28,6 +28,11 @@
 - [ ] Mettre à jour les actions GitHub (Node 20 déprécié).
 
 ## Historique des sessions
+### 2026-12-15 13:00 — Démo vidéo CV v3 : repas choisi par Gemini dans le vrai carnet
+- Fait : outil agent `list_recipes` ; règles du prompt « proposer parmi mes recettes » et « ok pour X » ; plat lu ou prévu par l'agent retenu comme plat en contexte (ingrédients et « ajoute le reste » sans LLM) ; « j'ai X, ajoute le reste » sans « déjà » ; repas vide dit « rien de prévu pour l'instant » ; en mode agent, l'ajout d'ingrédients passe par le journal seul (deux « annule ça » remettent la prise à zéro).
+- Décisions : Gemini pour les tours 2-3 du repas (demande d'Alexis : prouver que l'appli marche sur ses vraies recettes) ; expert Claude non montré dans la vidéo (recommandation, voir PR).
+- Fichiers touchés : `app/core/agent/tools/meals_{models,tools,registry}.py`, `app/connectors/sheets/meals_connector.py`, `app/core/agent/prompt.py`, `app/handlers/{agent_handler,meals_handler}.py`, `app/core/intent_parser.py`, `app/routers/interact.py`, tests.
+- Suite : merge, évaluation (10 passages), répétition, tournage.
 ### 2026-12-15 11:00 — Démo vidéo CV v2 : sport, trophées, entretien
 - Fait : scénarios remplacés à la demande d'Alexis. Repas : « il me faut quoi comme ingrédients ? » et « j'ai déjà X, ajoute le reste » sur la recette en contexte, sans LLM, confirmation qui cite les articles, annulable. Entretien : rendez-vous avec jour et heure → tâche + événement Agenda sans LLM (était classé repas), réplique fixe. Trophée secret « Star du Tournage 🎬 » ; Otis annonce les trophées débloqués pendant le tour (diff avant/après, rien de stocké) + toast PWA « Voir » (SW v60). Sport : règles du prompt (séance avec objectif, validation de la séance prévue), carnet de démo en base temporaire, E2E avec Gemini scripté.
 - Décisions (Alexis) : nouveau trophée de démo, sport laissé à Gemini et mesuré, réplique fixe, script repas proposé. (Agent) plusieurs trophées d'un coup = titres seuls ; « Voir » empile la feuille Trophées sur la feuille ouverte.
