@@ -144,6 +144,7 @@ async def handle_agent_turn(
         )
 
     batch_id = _journalize(session_id, session_ctx, reply.executions)
+    _remember_recipe(session_ctx, reply.executions)
     if "?" in reply.text:
         session_ctx["agent_awaiting_reply"] = True
         if reply.level == "expert":
@@ -168,6 +169,18 @@ async def handle_agent_turn(
         data=data,
         llm_model=getattr(service.llm, "last_model", None),
     )
+
+
+def _remember_recipe(session_ctx: Dict[str, Any], executions: List[ToolExecution]) -> None:
+    """Plat dont l'agent vient de parler (recette lue, plat prévu) : « il me faut quoi comme ingrédients ? » et
+    « ajoute le reste » le reprennent ensuite sans LLM, comme après une question sur le menu."""
+    for execution in executions:
+        if execution.error:
+            continue
+        if execution.name == "get_recipe":
+            session_ctx["last_recipe"] = execution.response["nom"]
+        elif execution.name == "set_meal" and execution.args.get("mode", "remplacer") == "remplacer":
+            session_ctx["last_recipe"] = execution.response["jour"][execution.args["moment"]]
 
 
 def _journalize(session_id: str, session_ctx: Dict[str, Any], executions: List[ToolExecution]) -> Optional[int]:

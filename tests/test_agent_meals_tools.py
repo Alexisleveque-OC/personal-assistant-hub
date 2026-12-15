@@ -287,3 +287,15 @@ def test_undo_is_refused_when_the_meal_was_changed_since(tools, sheet, connector
 def test_undo_of_an_add_is_refused_when_the_item_is_already_gone(tools):
     with pytest.raises(Exception, match="Beurre"):
         tools.check_undo(ShoppingAddedUndo(items=["Beurre"]))
+
+
+@pytest.mark.asyncio
+async def test_list_recipes_gives_the_whole_cookbook_to_choose_from(registry):
+    """« Propose-moi un plat parmi mes recettes » : le modèle choisit dans le carnet, il n'invente pas."""
+    execution = await _call(registry, "list_recipes")
+
+    assert execution.error is None and execution.undos == []
+    recipes = {r["nom"]: r for r in execution.response["recettes"]}
+    assert recipes["Risotto de quinoa"]["ingredients"] == ["Quinoa", "Courgette", "Bouillon", "Parmesan"]
+    assert recipes["Risotto de quinoa"]["categorie"] == "Plat"
+    assert len(recipes) == 4

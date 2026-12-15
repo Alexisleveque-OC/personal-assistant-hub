@@ -29,7 +29,7 @@ def _get(sessions: List[SportSession], badge_id: str) -> SportBadge:
 def test_catalog_ids_are_unique_and_categorised():
     badges = evaluate_fun_badges([])
     ids = [b.id for b in badges]
-    assert len(ids) == len(set(ids)) == 34
+    assert len(ids) == len(set(ids)) == 35
     assert {b.category for b in badges} == {BadgeCategory.POP_CULTURE, BadgeCategory.SECRET}
     assert all(not b.is_unlocked and b.unlocked_at is None for b in badges)
     assert {b.rarity for b in badges} <= {"bronze", "argent", "or", "diamant", "mythique"}

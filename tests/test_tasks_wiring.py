@@ -67,7 +67,9 @@ def test_interact_answers_the_tasks_question_through_get_tasks(agent_with_tasks)
 
 
 def test_remind_me_adds_a_google_task_that_undo_removes(isolate_sqlite_database, monkeypatch):
-    """« Rappelle-moi de… » : vraie tâche Google (plus la confirmation fictive du flux regex), « annule ça » la supprime."""
+    """« Rappelle-moi de… » non trivial (ici une précision après la virgule) : l'agent écrit une vraie tâche Google
+    (plus la confirmation fictive du flux regex), « annule ça » la supprime. Les rappels simples ne passent plus par
+    l'agent : voir tests/test_simple_reminder.py."""
     from tests.tasks_fakes import FakeWritableTasks
 
     monkeypatch.setattr(settings, "nlu_mode", "agent")
@@ -80,7 +82,7 @@ def test_remind_me_adds_a_google_task_that_undo_removes(isolate_sqlite_database,
     ]))
     client = TestClient(app)
     try:
-        resp = client.post("/api/v1/interact", json={"query": "Rappelle-moi d'appeler la banque demain", "session_id": "tasks-add"})
+        resp = client.post("/api/v1/interact", json={"query": "Rappelle-moi d'appeler la banque demain, c'est urgent", "session_id": "tasks-add"})
         assert resp.status_code == 200, resp.text
         assert resp.json()["spoken_response"] == "C'est ajouté à tes tâches pour demain."
         assert [(t.titre, str(t.echeance)) for t in store.list_open_tasks()] == [("Appeler la banque", "2026-11-04")]

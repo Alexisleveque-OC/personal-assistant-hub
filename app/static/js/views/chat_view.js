@@ -3,6 +3,8 @@ import { speak, cancelSpeaking } from "../tts.js";
 import { initTtsStop } from "../tts_stop.js";
 import { canDeepen, DEEPEN_QUERY, deepenContext } from "../expert_reply.js";
 import { showUndoToast, hideUndoToast } from "../undo_bar.js";
+import { trophyToast } from "../trophy_toast.js";
+import { openTrophies } from "./sport/trophies_view.js";
 import {
   postInteract,
   postInteractAudio,
@@ -145,6 +147,11 @@ export function scrollConversationToEnd() {
   if (chatStream && chatStream.lastElementChild) chatStream.lastElementChild.scrollIntoView({ block: "end" });
 }
 
+// Question envoyée (texte, micro, mot d'éveil) : la coquille ouvre le fil si l'on est sur l'accueil.
+function announceQuery() {
+  window.dispatchEvent(new CustomEvent("otis-query"));
+}
+
 export function appendUserMessage(text) {
   renderUserBubble(text, true);
   saveChatMessage("user", text);
@@ -239,6 +246,16 @@ export function startNewThread() {
   }
 }
 
+// Trophée débloqué pendant ce tour : toast avec un raccourci vers la feuille Trophées.
+function handleTrophyToast(data) {
+  const toast = trophyToast(data);
+  if (!toast) return;
+  showToastSuccess(toast.message, toast.title, {
+    duration: 8000,
+    action: { label: "Voir", onClick: () => openTrophies() },
+  });
+}
+
 function handleUndoToast(data) {
   if (!data) return;
   const d = data.data || {};
@@ -272,6 +289,7 @@ function deepenOption(data) {
 
 // `extraContext` : drapeaux ponctuels envoyés avec ce message (ex. « Approfondir »).
 export async function sendInteraction(text, extraContext = null) {
+  announceQuery();
   appendUserMessage(text);
 
   if (typeof navigator !== "undefined" && !navigator.onLine) {
@@ -299,6 +317,7 @@ export async function sendInteraction(text, extraContext = null) {
     appendAssistantMessage(data.spoken_response, deepenOption(data));
     speak(data.spoken_response);
     handleUndoToast(data);
+    handleTrophyToast(data);
 
     // Notification globale pour rafraîchir les vues métiers si une séance sport a été touchée
     const it = data.intent ? (data.intent.intent || "") : "";
@@ -319,6 +338,7 @@ export async function sendInteraction(text, extraContext = null) {
 }
 
 export async function sendAudioInteraction(audioBlob) {
+  announceQuery();
   appendUserMessage("🎤 Envoi du message vocal...");
 
   if (typeof navigator !== "undefined" && !navigator.onLine) {
@@ -365,6 +385,7 @@ export async function sendAudioInteraction(audioBlob) {
     appendAssistantMessage(data.spoken_response, deepenOption(data));
     speak(data.spoken_response);
     handleUndoToast(data);
+    handleTrophyToast(data);
 
     const it = data.intent ? (data.intent.intent || "") : "";
     if (it.includes("sport") || (data.data && data.data.session)) {
@@ -402,6 +423,7 @@ export function handleOfflineSyncedResponse(item, data) {
   appendAssistantMessage(synMsg);
   speak(data.spoken_response);
   handleUndoToast(data);
+  handleTrophyToast(data);
 
   const it = data.intent ? (data.intent.intent || "") : "";
   if (it.includes("sport") || (data.data && data.data.session)) {

@@ -88,7 +88,7 @@ def build_undo_service(sport_connector: Any, meals_connector: Any = None) -> Und
     db = get_database_manager()
     return UndoService(
         sport_tools=_sport_tools(sport_connector), db=db, journal=UndoJournal(db), meals_tools=MealsTools(meals_connector),
-        tasks_tools=_tasks_tools(), budget_tools=_budget_tools(),
+        tasks_tools=build_tasks_tools(), budget_tools=_budget_tools(),
     )
 
 
@@ -100,7 +100,7 @@ def _budget_tools(session_id: str = "") -> BudgetTools:
     )
 
 
-def _tasks_tools() -> TasksTools:
+def build_tasks_tools() -> TasksTools:
     return TasksTools(
         get_tasks_connector(), unavailable_reason=get_tasks_connector_error(),
         events=get_task_events_connector(), events_unavailable_reason=get_task_events_connector_error(),
@@ -120,7 +120,7 @@ def build_cascade_service(
     sport_tools = _sport_tools(sport_connector)
     db = get_database_manager()
     weekly_tool = WeeklyPlanningTool(sport_tools, SportCoachService(connector=sport_connector))
-    tasks_tools = _tasks_tools()
+    tasks_tools = build_tasks_tools()
     budget_tools = _budget_tools(session_id)
     journal = UndoJournal(db)
     undo_service = UndoService(

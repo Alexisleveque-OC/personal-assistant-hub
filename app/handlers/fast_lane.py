@@ -5,13 +5,18 @@ indice d'ambiguïté (autre domaine, action composée, nuance). Dans le doute, l
 """
 import re
 
+from app.core.intent_parser import strip_wake_word
 from app.core.models import IntentType, ParsedIntent
+from app.handlers.task_handler import parse_simple_reminder
 
 FAST_LANE_INTENTS = frozenset({
+    IntentType.ADD_TASK,
     IntentType.ADD_SHOPPING_ITEM,
     IntentType.GET_SHOPPING_LIST,
     IntentType.GET_MEAL_PLAN,
     IntentType.CLEAR_SHOPPING_LIST,
+    IntentType.GET_RECIPE_INGREDIENTS,
+    IntentType.ADD_RECIPE_INGREDIENTS,
 })
 
 _ACTION_VERBS = (
@@ -47,7 +52,7 @@ _PLAIN_CLEAR = re.compile(r"^(?:vide|nettoie)\s+(?:la\s+)?liste\s+(?:de\s+|des\s
 
 
 def is_fast_lane(parsed: ParsedIntent, query: str) -> bool:
-    text = query.strip()
+    text = strip_wake_word(query.strip())  # « Otis, ajoute… » : la virgule n'annonce pas une 2e action
     match parsed.intent:
         case IntentType.ADD_SHOPPING_ITEM:
             items = parsed.parameters.get("items") or [parsed.parameters.get("item", "")]
@@ -60,7 +65,13 @@ def is_fast_lane(parsed: ParsedIntent, query: str) -> bool:
         case IntentType.GET_SHOPPING_LIST:
             return not _ACTION.search(text) and not _MEMBERSHIP_QUESTION.search(text)
         case IntentType.GET_MEAL_PLAN:
+            if parsed.parameters.get("follow_up") is True:
+                return True  # « et demain ? » après une question de menu : relance datée déjà vérifiée
             return not _ACTION.search(text) and not _MEAL_BEYOND_ONE_SLOT.search(text)
+        case IntentType.ADD_TASK:
+            return parse_simple_reminder(text) is not None
+        case IntentType.GET_RECIPE_INGREDIENTS | IntentType.ADD_RECIPE_INGREDIENTS:
+            return parsed.parameters.get("from_context") is True  # relance sur la recette dont on vient de parler
         case IntentType.CLEAR_SHOPPING_LIST:
             return bool(_PLAIN_CLEAR.match(text))
         case _:

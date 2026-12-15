@@ -8,24 +8,48 @@
 - Points d'attention : dépôt public (aucun ID de Sheet ni secret) ; les tests ne doivent jamais toucher les vrais Sheets.
 
 ## État actuel
-- `main` = prod (dernier merge le 26/11 : Phase 10 Budget, import Swile). 1741 tests verts, 65 ignorés (clés réelles absentes ; E2E Chromium ignorés hors CI).
+- `main` = prod (dernier merge le 26/11 : Phase 10 Budget, import Swile). 1741 tests verts, 65 ignorés (branche démo : 1886 verts, 67 ignorés) (clés réelles absentes ; E2E Chromium ignorés hors CI).
 - Base SQLite de prod répliquée par Litestream ; NLU commutable `legacy|agent` (variable GitHub `NLU_MODE`).
 - Dev depuis le téléphone en place (PR #2) : sessions cloud, règles agent autonomes, journal versionné.
 - Attention : la branche par défaut du dépôt GitHub est `feat/meals-shopping-connector` (ancienne) au lieu de `main`.
+- Démo vidéo CV (branche `feat/demo-cv-scenarios`, PR #4) : scénarios v2/v3 = repas (soir vide → Gemini propose un plat fromager du carnet → « ok pour une tartiflette » → ingrédients → « ajoute le reste »), sport (séance préparée puis validée par Gemini, trophée « Star du Tournage » annoncé) et entretien d'embauche avec réplique ; v1 gardée en non-régression. Script + workflow manuel d'évaluation contre le vrai Gemini. Otis annonce désormais les trophées débloqués (voix + toast). Une question posée depuis l'accueil ouvre le fil de conversation (SW v61). Voir `ROADMAP.md`.
 - Problèmes signalés par Alexis (14/12, à revérifier sur le code actuel) :
   - Otis met près d'une minute à se lancer (soupçons : module de traitement vocal chargé au démarrage, gros volume de données, démarrage à froid Cloud Run).
   - Compréhension du langage naturel encore peu fiable (ex : plusieurs articles de courses dans une phrase).
 - Actions GitHub sur Node 20 (déprécié) : à mettre à jour.
 
 ## À faire
+- [ ] Démo CV : après merge, lancer le workflow « Évaluation démo vidéo » (10 passages) et reporter les taux dans `ROADMAP.md` ; si repas ou sport (Gemini) ne sont pas à 10/10, corriger le tour fautif ; répéter les gestes de la PR sur le téléphone avant de filmer.
 - [ ] Passer la branche par défaut du dépôt sur `main` (réglage GitHub, à faire par Alexis).
 - [ ] Lenteur au lancement : mesurer la cause avant de corriger (pistes : UI depuis le cache, démarrage serveur allégé, réveil planifié en journée, en restant gratuit).
-- [ ] Notifications push, d'abord au déblocage d'un trophée (sport, tâches) ; rendre le système de trophées plus clair.
+- [ ] Notifications push au déblocage d'un trophée (l'annonce orale et le toast existent depuis la démo) ; rendre le système de trophées plus clair.
 - [ ] Fiabiliser la compréhension des commandes (vérifier d'abord où en est le mode NLU `agent`).
 - [ ] Refonte UX/UI mobile (navigation pénible), sans look « premium IA ».
 - [ ] Mettre à jour les actions GitHub (Node 20 déprécié).
 
 ## Historique des sessions
+### 2026-12-15 15:00 — Démo vidéo CV : mot d'éveil et fil ouvert depuis l'accueil
+- Fait : `sheetForQuery` (`ui_shell.js`) + événement `otis-query` envoyé par `sendInteraction`/`sendAudioInteraction` → la coquille ouvre la feuille Conversation si l'on est sur l'accueil ; rattrapage hors-ligne exclu ; SW v61. E2E navigateur ajouté ; E2E « Approfondir » adapté (réponse simulée, aucun appel Claude). Script vidéo (Claude Doc) : intro Otis fermé, « Otis » + bip pour la 1re phrase, puis appui micro.
+- Décisions : le fil s'ouvre dès l'envoi (on voit la question et l'attente), pour toute question posée depuis l'accueil.
+- Fichiers touchés : `app/static/js/{ui_shell,app_shell}.js`, `app/static/js/views/chat_view.js`, `app/static/sw.js`, tests.
+- Sport rendu plus réaliste (demande d'Alexis) : « sortie longue de 10 km en 1 h », validée « en 59 minutes 30 » ; règle du prompt pour distance/durée dites et durée réelle ; seul « Star du Tournage » se débloque sur le carnet de démo.
+- Suite : merge, évaluation (10 passages), répétition avec le mot d'éveil, tournage.
+### 2026-12-15 13:00 — Démo vidéo CV v3 : repas choisi par Gemini dans le vrai carnet
+- Fait : outil agent `list_recipes` ; règles du prompt « proposer parmi mes recettes » et « ok pour X » ; plat lu ou prévu par l'agent retenu comme plat en contexte (ingrédients et « ajoute le reste » sans LLM) ; « j'ai X, ajoute le reste » sans « déjà » ; repas vide dit « rien de prévu pour l'instant » ; en mode agent, l'ajout d'ingrédients passe par le journal seul (deux « annule ça » remettent la prise à zéro).
+- Décisions : Gemini pour les tours 2-3 du repas (demande d'Alexis : prouver que l'appli marche sur ses vraies recettes) ; expert Claude non montré dans la vidéo (recommandation, voir PR).
+- Fichiers touchés : `app/core/agent/tools/meals_{models,tools,registry}.py`, `app/connectors/sheets/meals_connector.py`, `app/core/agent/prompt.py`, `app/handlers/{agent_handler,meals_handler}.py`, `app/core/intent_parser.py`, `app/routers/interact.py`, tests.
+- Suite : merge, évaluation (10 passages), répétition, tournage.
+### 2026-12-15 11:00 — Démo vidéo CV v2 : sport, trophées, entretien
+- Fait : scénarios remplacés à la demande d'Alexis. Repas : « il me faut quoi comme ingrédients ? » et « j'ai déjà X, ajoute le reste » sur la recette en contexte, sans LLM, confirmation qui cite les articles, annulable. Entretien : rendez-vous avec jour et heure → tâche + événement Agenda sans LLM (était classé repas), réplique fixe. Trophée secret « Star du Tournage 🎬 » ; Otis annonce les trophées débloqués pendant le tour (diff avant/après, rien de stocké) + toast PWA « Voir » (SW v60). Sport : règles du prompt (séance avec objectif, validation de la séance prévue), carnet de démo en base temporaire, E2E avec Gemini scripté.
+- Décisions (Alexis) : nouveau trophée de démo, sport laissé à Gemini et mesuré, réplique fixe, script repas proposé. (Agent) plusieurs trophées d'un coup = titres seuls ; « Voir » empile la feuille Trophées sur la feuille ouverte.
+- Fichiers touchés : `app/core/{intent_parser,trophy_watch,sport_fun_badges,sport_gamification_service}.py`, `app/core/agent/prompt.py`, `app/handlers/{fast_lane,meals_handler,task_handler}.py`, `app/routers/interact.py`, `app/static/js/{trophy_toast.js,views/chat_view.js}`, `app/static/sw.js`, `scripts/eval_demo_scenarios.py`, tests.
+- Suite : Alexis merge, lance l'évaluation (10 passages), répète puis filme.
+### 2026-12-15 09:30 — Démo vidéo CV : 3 parcours fiables à 100 %
+- Fait : audit des 3 scénarios ; cause principale des ajouts multiples ratés = « œ »/« oe » et singulier/pluriel non reconnus dans le catalogue des rayons (article posé en question, pas ajouté) ; « Otis, » et « à ma liste » compris ; relance « Et demain ? » et rappel simple rendus déterministes (sans LLM) ; E2E phrases exactes (modes agent et legacy) ; `scripts/eval_demo_scenarios.py` + workflow manuel `eval-demo.yml`.
+- Décisions : chemins déterministes plutôt que relances du LLM ; « ce soir » puis « et demain » = demain soir ; rappel « demain soir » = tâche datée, titre « … (soir) », sans heure inventée. `deploy.yml` non modifié.
+- Constat : `item_key` du golden set transforme « Lait » en « it » (article « la » retiré sans espace) ; sans effet sur les verdicts, non corrigé. Le flux legacy répond encore « Tâche enregistrée » sans écrire pour les rappels non simples.
+- Fichiers touchés : `app/connectors/sheets/meals_connector.py`, `app/core/intent_parser.py`, `app/handlers/{fast_lane,meal_follow_up,task_handler,meals_handler}.py`, `app/routers/interact.py`, `app/core/agent/factory.py`, `scripts/eval_demo_scenarios.py`, `.github/workflows/eval-demo.yml`, `ROADMAP.md`, tests.
+- Suite : Alexis merge, lance le workflow d'évaluation, répète puis filme.
 ### 2026-12-15 09:10 — Mettre en place le dev d'Otis depuis le téléphone
 - Fait : `CLAUDE.md` (importe AGENTS.md), hook `SessionStart` + `scripts/cloud_session_setup.sh` ; règles globales d'Alexis fusionnées dans AGENTS.md (§4 à §13), en gardant modularité, README de fin de phase, roadmap par feature et validation LLM réelle.
 - Décisions : agent autonome jusqu'à la PR, Alexis valide en mergeant et teste en prod (remplace les décisions des 27-28/10 où l'agent mergeait seul). Arrêt avant de coder seulement pour les choix structurants (dépendance, service externe, schéma SQLite, périmètre). Journal versionné car les sessions cloud repartent d'un clone neuf. Pas de déploiement de preview : une seconde instance écrirait dans la même réplique Litestream que la prod.

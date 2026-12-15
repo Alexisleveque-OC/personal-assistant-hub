@@ -70,6 +70,22 @@ def _normalize_rayon(raw: str) -> str:
     return r.capitalize()
 
 
+# Interpellation en tête de phrase (« Otis, ajoute… », « Dis Otis, … ») : les regex attendent le verbe en tête.
+_LEADING_WAKE_WORD = re.compile(
+    r"^\s*(?:(?:dis|hey|h[ée]|ok|bonjour|salut)\s+)?otis\s*[,.!:]?\s+(?=\S)", re.IGNORECASE,
+)
+
+
+def strip_wake_word(text: str) -> str:
+    """Retire le prénom d'Otis en tête de phrase ; rien n'est retiré s'il est seul."""
+    return _LEADING_WAKE_WORD.sub("", text)
+
+
+_ADD_REST = r"(?:tu\s+peux\s+|peux[- ]tu\s+)?(?:ajoute[rsz]?|rajoute[rsz]?|mets|mettre)\s+(?:tout\s+)?le\s+reste(?:\s+(?:[àa]|sur|dans)\s+(?:la\s+|ma\s+)?liste(?:\s+de\s+courses?)?)?"
+_HAVE = r"j['’]\s?ai\s+(?:d[ée]j[àa]\s+)?(?P<have>.+?)"
+_ALREADY_HAVE_ADD_REST = re.compile(rf"^{_HAVE}\s*[,;.]?\s+{_ADD_REST}\s*[?!.]*$", re.IGNORECASE)
+_ADD_REST_ALREADY_HAVE = re.compile(rf"^{_ADD_REST}\s*[,;.]?\s+{_HAVE}\s*[?!.]*$", re.IGNORECASE)
+
 class IntentParser:
     """Analyseur d'intentions.
     
@@ -262,6 +278,18 @@ class IntentParser:
             flags=re.IGNORECASE,
         ).strip()
 
+        # 0.ter « J'ai déjà le beurre et le lait, tu peux ajouter le reste ? » : recette en contexte, moins ce qu'on a.
+        if (context or {}).get("last_recipe"):
+            already_match = _ALREADY_HAVE_ADD_REST.match(command_cleaned) or _ADD_REST_ALREADY_HAVE.match(command_cleaned)
+            if already_match:
+                exclude_val = re.sub(r"^(?:(?:les|le|la|du|de\s+la|des|une|un)\s+|[ld]['’]\s*)", "", already_match.group("have").strip()).strip()
+                return ParsedIntent(
+                    intent=IntentType.ADD_RECIPE_INGREDIENTS,
+                    confidence=0.95,
+                    parameters={"recipe": context["last_recipe"], "exclude": exclude_val, "from_context": True},
+                    raw_query=text,
+                )
+
         # 0.bis Anaphore contextuelle : "ajoute ces ingrédients", "ajoute ses ingrédients", "rajoute tout", "tu peux tout rajouter a la liste d'ingrédients"
         anaphora_match = re.search(
             r"^(?:tout\s+(?:ajoute[sz]?|ajoutez|ajouter|rajoute[sz]?|rajoutez|rajouter|mets?|mettez|mettre)|(?:ajoute[sz]?|ajoutez|ajouter|rajoute[sz]?|rajoutez|rajouter|mets?|mettez|mettre)(?:\s+tous)?(?:\s+tout(?:\s+ça)?|\s+tous\s+(?:ces|ses)\s+ingr[ée]dients|\s+(?:ces|ses)\s+ingr[ée]dients|-les(?:\s+tous)?|\s+les\s+tous|\s+les(?=\s+(?:[àa]|sur|dans|sauf|sans)\b|$)|(?:\s+(?:tous\s+)?les\s+ingr[ée]dients(?=\s+(?:[àa]|sur|dans|sauf|sans)\b|$))|\s+cette\s+recette))\s*(?:(?:[àa]|sur|dans)\s+(?:la\s+)?liste(?:\s+(?:de\s+|des\s+|d[' ])?(?:courses?|ingr[ée]dients?))?)?(.*)$",
@@ -374,7 +402,7 @@ class IntentParser:
 
         # 2.bis Anaphore d'ingrédients : "quel ingredients faut-il ?", "il faut quoi ?"
         recipe_anaphora_match = re.search(
-            r"^(?:(?:quel(?:le)?[sz]?\s+ingr[ée]dients?\s+faut[- ]il|il\s+faut\s+quoi(?:\s+comme\s+ingr[ée]dients?)?|quel(?:le)?[sz]?\s+sont\s+les\s+ingr[ée]dients?|qu[' ]?est[- ]ce\s+qu[' ]?il\s+faut))\s*[?!.]*$",
+            r"^(?:(?:quel(?:le)?[sz]?\s+ingr[ée]dients?\s+faut[- ]il|il\s+(?:me\s+|nous\s+)?faut\s+quoi(?:\s+comme\s+ingr[ée]dients?)?|quel(?:le)?[sz]?\s+sont\s+les\s+ingr[ée]dients?|qu[' ]?est[- ]ce\s+qu[' ]?il\s+faut))\s*[?!.]*$",
             command_cleaned,
             re.IGNORECASE,
         )
@@ -384,7 +412,7 @@ class IntentParser:
                 return ParsedIntent(
                     intent=IntentType.GET_RECIPE_INGREDIENTS,
                     confidence=0.95,
-                    parameters={"recipe": last_recipe},
+                    parameters={"recipe": last_recipe, "from_context": True},
                     raw_query=text,
                 )
             else:
@@ -394,6 +422,18 @@ class IntentParser:
                     parameters={},
                     raw_query=text,
                 )
+
+        # 2.ter Rendez-vous (« planifie un entretien d'embauche lundi à 10 h ») : une tâche, pas un repas.
+        if re.match(
+            r"^(?:planifie|programme|pr[ée]vois|cale|note|ajoute)(?:[- ]moi)?\s+(?:un|une|mon|ma)\s+(?:entretien|rendez[- ]vous|rdv|r[ée]union)\b",
+            strip_wake_word(command_cleaned),
+        ):
+            return ParsedIntent(
+                intent=IntentType.ADD_TASK,
+                confidence=0.88,
+                parameters={"task": strip_wake_word(command_cleaned)},
+                raw_query=text,
+            )
 
         # 3. Planification de repas ("mets des pâtes carbonara ce soir", "prévois du poulet pour jeudi", "j'aimerai mangé du risotto jeudi prochain")
         set_meal_match = re.search(
@@ -469,10 +509,11 @@ class IntentParser:
             )
 
         # 6. Ajout article liste de courses ("ajoute du lait à la liste de courses", "ajoute chocolat a la liste de course", "ajoute chocolat")
+        # « Otis, ajoute… » : interpellation retirée pour cette seule règle (ailleurs, l'ordre des règles en dépend).
         add_shopping_match = re.search(
-            r"^(?:ajoute|mets|rajoute)\s+(.+?)\s+(?:(?:[àa]|sur|dans)\s+(?:la\s+)?liste\s+(?:de\s+|des\s+)?courses?"
+            r"^(?:ajoute|mets|rajoute)\s+(.+?)\s+(?:(?:[àa]|sur|dans)\s+(?:la\s+|ma\s+)?liste\s+(?:de\s+|des\s+)?courses?"
             r"|(?:aux|dans\s+les)\s+courses?\b).*$",
-            cleaned,
+            strip_wake_word(cleaned),
             re.IGNORECASE,
         )
         short_add_match = None
@@ -610,11 +651,13 @@ class IntentParser:
             )
 
         # 6. Tâches Google Tasks ("rappelle-moi d'...", "ajoute une tâche...")
+        # « Otis, rappelle moi… » (sans trait d'union : transcription vocale) est aussi une tâche.
+        task_text = strip_wake_word(cleaned)
         if (
-            (cleaned.startswith("rappelle-moi") and not re.search(r"\b(?:derni[èe]re?\s+(?:séance|seance|course|footing|sortie|renfo|renforcement|entraînement|entrainement)|ce\s+qu[' ]on\s+mange|mes\s+notes)\b", cleaned))
+            (re.match(r"rappelle[- ]?moi\b", task_text) and not re.search(r"\b(?:derni[èe]re?\s+(?:séance|seance|course|footing|sortie|renfo|renforcement|entraînement|entrainement)|ce\s+qu[' ]on\s+mange|mes\s+notes)\b", cleaned))
             or "ajoute la tâche" in cleaned
         ):
-            task_content = re.sub(r"^(?:rappelle-moi\s+(?:de\s+|d')?|ajoute la tâche\s+)", "", cleaned).strip()
+            task_content = re.sub(r"^(?:rappelle[- ]?moi\s+(?:de\s+|d')?|ajoute la tâche\s+)", "", task_text).strip()
             return ParsedIntent(
                 intent=IntentType.ADD_TASK,
                 confidence=0.88,

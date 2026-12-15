@@ -6,6 +6,7 @@ from typing import Any, Dict, Optional
 
 from fastapi import APIRouter, Depends, BackgroundTasks, File, UploadFile, Form, HTTPException, status, Query
 
+from app.config import settings
 from app.core.security import verify_api_key
 from app.core.models import (
     InteractionRequest,
@@ -26,6 +27,7 @@ from app.core.dependencies import (
 from app.core.session_manager import get_session_manager
 from app.core.agent.tools.meals_models import ShoppingAddedUndo
 from app.core.agent.undo import UndoJournal
+from app.core.trophy_watch import TrophyWatch, trophy_announcement
 from app.handlers.meals_handler import handle_meals_intent
 from app.handlers.sport_handler import handle_sport_intent
 from app.handlers.second_brain_handler import handle_second_brain_intent
@@ -34,6 +36,8 @@ from app.handlers.undo_handler import handle_undo_intent
 from app.handlers.assistant_handler import handle_assistant_intent
 from app.handlers.agent_handler import handle_agent_turn, handle_agent_undo, routes_to_agent, routes_to_agent_undo
 from app.handlers.rayon_question_handler import handle_rayon_reply, is_idle_reply
+from app.handlers.meal_follow_up import parse_meal_follow_up, remember_meal_question
+from app.handlers.task_handler import handle_simple_reminder
 
 
 
@@ -122,8 +126,13 @@ async def interact(
     # 0. Réponse à une question « dans quel rayon ? » en attente : traitée par le code, sans LLM
     rayon_reply = await handle_rayon_reply(normalized_query, session_id, session_ctx, connector)
 
+    trophy_watch = TrophyWatch(sport_connector)  # séances avant le tour : trophées débloqués annoncés à la fin
+
     # 1. Analyse locale déterministe
     parsed = intent_parser.parse(normalized_query, context=session_ctx)
+    if parsed.intent == IntentType.UNKNOWN:
+        # « Et demain ? » juste après une question sur le menu : relance comprise sans LLM.
+        parsed = parse_meal_follow_up(normalized_query, session_ctx) or parsed
 
     handled = None
     awaiting_agent_reply = session_ctx.pop("agent_awaiting_reply", False)
@@ -202,6 +211,9 @@ async def interact(
         )
 
     if handled is None:
+        handled = await handle_simple_reminder(parsed, request.query, session_ctx, session_id)
+
+    if handled is None:
         handled = await handle_assistant_intent(
             parsed=parsed,
             raw_query=request.query,
@@ -230,6 +242,26 @@ async def interact(
             )
 
     spoken, data = handled
+    remember_meal_question(session_ctx, parsed)
+    # Ingrédients d'une recette ajoutés par le flux regex : annulables par « annule ça ».
+    added_from_recipe = [it["item"] for it in (data.get("added_items") or []) if isinstance(it, dict) and it.get("item")]
+    # Mode agent : journal seul, pour que « annule ça » répété remonte aussi les actions de l'agent d'avant.
+    if parsed.intent == IntentType.ADD_RECIPE_INGREDIENTS and added_from_recipe:
+        data["undo_batch_id"] = UndoJournal(get_database_manager()).record(
+            session_id, [ShoppingAddedUndo(items=added_from_recipe)],
+        )
+        if settings.nlu_mode == "agent":
+            session_ctx.pop("last_undoable_action", None)
+        else:
+            session_ctx["last_undoable_action"] = {"type": "add_shopping_item", "items": added_from_recipe}
+
+    new_trophies = trophy_watch.newly_unlocked()
+    if new_trophies:
+        spoken = f"{spoken} {trophy_announcement(new_trophies)}"
+        data["trophees_debloques"] = [
+            {"id": b.id, "title": b.title, "description": b.description, "icon": b.icon} for b in new_trophies
+        ]
+
     if rayon_reply is not None:
         # Réponse sans rapport : articles mis de côté (rayon à trier), puis la nouvelle demande a été traitée.
         spoken = f"{rayon_reply.spoken} {spoken}"

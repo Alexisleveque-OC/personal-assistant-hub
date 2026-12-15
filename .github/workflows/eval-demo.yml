@@ -1,0 +1,51 @@
+name: Évaluation démo vidéo (vrai LLM)
+
+# Lancement manuel uniquement : chaque passage consomme du quota Gemini.
+# Connecteurs Google simulés, base SQLite temporaire : aucune donnée réelle n'est lue ni écrite.
+on:
+  workflow_dispatch:
+    inputs:
+      runs:
+        description: "Passages par scénario"
+        required: true
+        default: "10"
+      sans_voie_rapide:
+        description: "Tout confier à l'agent Gemini (mesure la stabilité du LLM seul, sans les chemins déterministes)"
+        type: boolean
+        default: false
+      model:
+        description: "Modèle Gemini (vide = celui de la prod)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+
+      - name: Run demo scenarios against the real LLM
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ inputs.model || 'auto' }}
+          RUNS: ${{ inputs.runs }}
+          SANS_VOIE_RAPIDE: ${{ inputs.sans_voie_rapide }}
+        run: |
+          args=(--runs "$RUNS")
+          if [ "$SANS_VOIE_RAPIDE" = "true" ]; then args+=(--sans-voie-rapide); fi
+          python scripts/eval_demo_scenarios.py "${args[@]}"

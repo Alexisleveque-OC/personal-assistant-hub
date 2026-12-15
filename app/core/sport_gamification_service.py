@@ -109,6 +109,11 @@ class SportGamificationService:
             next_target_message=next_target_msg,
         )
 
+    def unlocked_badges(self, sessions: List[SportSession]) -> List[SportBadge]:
+        """Badges débloqués par l'historique (séances réalisées seulement), sans dates ni anecdotes."""
+        realised = [s for s in sessions if s.statut == SportSessionStatus.REALISE]
+        return [b for b in self._badges_for(realised) if b.is_unlocked]
+
     def _badges_for(self, realised: List[SportSession]) -> List[SportBadge]:
         """Évalue les badges sur un ensemble de séances réalisées (utilisé pour rejouer l'historique)."""
         return self._evaluate_badges(

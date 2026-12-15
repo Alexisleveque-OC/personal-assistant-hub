@@ -68,6 +68,10 @@ class GetRecipeArgs(StrictArgs):
     nom: str = Field(min_length=1, pattern=r"\S", description="Nom de la recette.")
 
 
+class ListRecipesArgs(StrictArgs):
+    """Aucun paramètre : tout le carnet de recettes."""
+
+
 # --- Vues renvoyées au modèle -----------------------------------------------------------------------------------
 
 class ShoppingArticle(BaseModel):
@@ -96,6 +100,16 @@ class MealPlanView(BaseModel):
 class RecipeView(BaseModel):
     nom: str
     ingredients: List[str]
+
+
+class CookbookRecipe(BaseModel):
+    nom: str
+    categorie: Optional[str] = None
+    ingredients: List[str]
+
+
+class Cookbook(BaseModel):
+    recettes: List[CookbookRecipe]
 
 
 # --- Instantanés d'annulation -----------------------------------------------------------------------------------

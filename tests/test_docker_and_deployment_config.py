@@ -1,6 +1,7 @@
 """Tests unitaires et structurels pour la conteneurisation Docker et le déploiement Cloud."""
 
 from pathlib import Path
+import re
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 
@@ -100,3 +101,13 @@ def test_deploy_workflow_litestream_support():
     content = workflow_path.read_text(encoding="utf-8")
 
     assert "LITESTREAM_REPLICA_URL" in content
+
+
+def test_demo_eval_workflow_is_manual_and_only_gets_the_gemini_key():
+    """Évaluation de la démo contre le vrai LLM : lancement manuel seul, aucun secret donnant accès aux vraies données."""
+    content = (ROOT_DIR / ".github" / "workflows" / "eval-demo.yml").read_text(encoding="utf-8")
+    triggers = content.split("\non:", 1)[1].split("\npermissions:", 1)[0]
+    assert "workflow_dispatch:" in triggers
+    assert not any(t in triggers for t in ("push:", "pull_request:", "schedule:"))
+    assert set(re.findall(r"secrets\.(\w+)", content)) == {"GEMINI_API_KEY"}
+    assert "scripts/eval_demo_scenarios.py" in content
