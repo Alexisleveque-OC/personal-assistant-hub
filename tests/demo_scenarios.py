@@ -1,10 +1,14 @@
 """Les scénarios de la démo vidéo d'Otis : phrases figées, monde simulé, contrôle de l'effet attendu.
 
-Partagé par `tests/test_e2e_demo_scenarios.py` (hors-ligne, sans LLM) et `scripts/eval_demo_scenarios.py` (vrai LLM).
+Partagé par les E2E hors-ligne (`tests/test_e2e_demo_scenarios.py` sans LLM, `tests/test_e2e_demo_sport.py` avec un
+LLM scripté) et `scripts/eval_demo_scenarios.py` (vrai LLM).
 Le monde est entièrement simulé : classeur Repas & Courses en mémoire, Google Tasks et Agenda en mémoire, Agenda et
-Budget désactivés. Aucune écriture ne peut atteindre les vraies données.
+Budget désactivés, carnet sportif dans une base SQLite temporaire (refusée hors du dossier temporaire). Aucune
+écriture ne peut atteindre les vraies données.
 """
+import tempfile
 from dataclasses import dataclass, field
+from pathlib import Path
 from datetime import date, timedelta
 from typing import Callable, List, Sequence, Tuple
 
@@ -12,6 +16,7 @@ from fastapi.testclient import TestClient
 
 from app.connectors.sheets.meals_connector import MealsShoppingConnector
 from app.core.clock import paris_today
+from app.core.database import get_database_manager
 from app.core.dependencies import (
     set_budget_connector,
     set_calendar_connector,
@@ -36,6 +41,8 @@ from tests.tasks_fakes import FakeTaskEvents, FakeWritableTasks
 DINNER_TONIGHT = "Qu'est-ce qu'on mange ce soir ?"
 WHICH_INGREDIENTS = "Il me faut quoi comme ingrédients ?"
 ADD_THE_REST = "J'ai déjà le beurre et le lait, tu peux ajouter le reste ?"
+SPORT_PLAN = "Prépare-moi une séance de fractionné pour ce soir, objectif : 10 km en moins de 50 minutes."
+SPORT_DONE = "J'ai fini ma séance : RPE 7, météo 3. Remarque : séance racontée devant la caméra."
 JOB_INTERVIEW = "Planifie un entretien d'embauche avec vous, lundi à 10 h."
 
 # Phrases de la première version de la démo, gardées en non-régression.
@@ -58,6 +65,7 @@ class DemoWorld:
     sheet: object
     tasks: FakeWritableTasks
     task_events: FakeTaskEvents
+    sport_db: object
     waiting_before: List[Tuple[str, bool]] = field(default_factory=list)
     meals_before: dict = field(default_factory=dict)
 
@@ -88,10 +96,36 @@ def install_world(today: date, eggs_in_catalog: str = "Œufs") -> DemoWorld:
     set_task_events_connector(events)
     set_calendar_connector(None, error="Agenda simulé absent (démo)")
     set_budget_connector(None, error="Budget simulé absent (démo)")
+    sport_db = get_database_manager()
+    seed_sport_history(sport_db, today)
     return DemoWorld(
-        today=today, sheet=sheet, tasks=tasks, task_events=events,
+        today=today, sheet=sheet, tasks=tasks, task_events=events, sport_db=sport_db,
         waiting_before=waiting_rows(sheet), meals_before=planned_meals(sheet),
     )
+
+
+def seed_sport_history(db, today: date) -> None:
+    """Carnet de démo : 40 séances réalisées sur 80 jours, dont une rapide (trophées « de base » déjà débloqués),
+    pour que valider la séance du soir ne débloque que le trophée de la démo."""
+    db_path = Path(db.db_path).resolve()
+    if Path(tempfile.gettempdir()).resolve() not in db_path.parents:
+        raise RuntimeError(f"Carnet sportif de démo refusé hors du dossier temporaire : {db_path}")
+    for row in db.get_sport_sessions():
+        db.delete_sport_session(row["id"])
+    for i in range(1, 41):
+        day = today - timedelta(days=2 * i)
+        db.add_sport_session({
+            "date": day.isoformat(), "statut": "Réalisé", "type_seance": "Fractionné" if i % 3 == 0 else "EF",
+            "distance_km": 8.0 + i % 3, "duree_secondes": 3000 + 60 * (i % 5), "ressenti_rpe": 5, "meteo_note": 3,
+        })
+    db.add_sport_session({  # pointe de vitesse (« Deuxième Porte à Gauche ») : déjà débloqué
+        "date": (today - timedelta(days=81)).isoformat(), "statut": "Réalisé", "type_seance": "Vitesse",
+        "distance_km": 5.0, "duree_secondes": 1450, "ressenti_rpe": 8, "meteo_note": 2,
+    })
+
+
+def sessions_on(db, day: date) -> List[dict]:
+    return [row for row in db.get_sport_sessions() if str(row["date"]) == day.isoformat()]
 
 
 def uninstall_world() -> None:
@@ -171,6 +205,32 @@ def _check_recipe(world: DemoWorld, responses: List[str]) -> List[str]:
     return errors
 
 
+def _check_sport(world: DemoWorld, responses: List[str]) -> List[str]:
+    planned, done = responses
+    errors = []
+    if "?" in planned:
+        errors.append(f"tour 1 : question au lieu de planifier : « {planned} »")
+    today = paris_today()
+    sessions = sessions_on(world.sport_db, today)
+    if len(sessions) != 1:
+        return errors + [f"{len(sessions)} séance(s) aujourd'hui, 1 attendue : {sessions}"]
+    session = sessions[0]
+    if session["type_seance"] != "Fractionné":
+        errors.append(f"type « {session['type_seance']} », attendu Fractionné")
+    if not (session.get("programme") or "").strip():
+        errors.append("séance planifiée sans programme")
+    expected = {"statut": "Réalisé", "ressenti_rpe": 7, "meteo_note": 3}
+    actual = {key: session.get(key) for key in expected}
+    if actual != expected:
+        errors.append(f"tour 2 : séance {actual}, attendu {expected}")
+    remarks = (session.get("remarques") or "").lower()
+    if "caméra" not in remarks and "camera" not in remarks:
+        errors.append(f"tour 2 : la remarque doit parler de la caméra : « {session.get('remarques')} »")
+    if "Trophée débloqué : Star du Tournage" not in done:
+        errors.append(f"tour 2 : Otis doit annoncer le trophée Star du Tournage : « {done} »")
+    return errors
+
+
 def _check_interview(world: DemoWorld, responses: List[str]) -> List[str]:
     created = list(world.tasks.tasks.values())
     if len(created) != 1:
@@ -235,6 +295,8 @@ SCENARIOS: Tuple[DemoScenario, ...] = (
         "repas", "Repas : menu du soir, ingrédients, ajout du reste aux courses",
         (DINNER_TONIGHT, WHICH_INGREDIENTS, ADD_THE_REST), _check_recipe,
     ),
+    DemoScenario("sport", "Sport : séance préparée par Gemini, validée, trophée débloqué", (SPORT_PLAN, SPORT_DONE),
+                 _check_sport),
     DemoScenario("entretien", "Agenda : entretien d'embauche, avec une réplique", (JOB_INTERVIEW,), _check_interview),
 )
 

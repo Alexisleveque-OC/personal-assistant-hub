@@ -57,3 +57,13 @@ def test_prompt_explains_adding_a_dish_to_a_meal_versus_replacing_it():
     rules = build_system_prompt(date(2026, 11, 17), [])
     assert 'mode="ajouter"' in rules and "remplace" in rules
     assert "clear_meal" in rules
+
+
+def test_prompt_plans_a_session_with_a_goal_and_validates_the_planned_one():
+    rules = build_system_prompt(date(2026, 12, 15), []).split("Aujourd'hui :")[0]
+    # « Prépare-moi un fractionné pour ce soir, objectif 10 km en 50 min » : planifiée tout de suite, programme concret
+    assert "objectif" in rules and "programme concret" in rules
+    assert "l'objectif n'est pas la distance de la séance" in rules
+    # « J'ai fini ma séance : RPE 7 » avec une séance prévue ce jour-là : on la passe à Réalisé, sans doublon
+    assert "statut Réalisé" in rules and "n'en crée pas une autre" in rules
+    assert "« Remarque : … » va telle quelle dans remarques" in rules

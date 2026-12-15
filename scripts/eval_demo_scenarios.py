@@ -1,7 +1,8 @@
 """Évaluation des 3 scénarios de la démo vidéo contre le VRAI LLM (Gemini), connecteurs Google simulés.
 
 Chaque scénario est joué N fois (10 par défaut) de bout en bout via `/api/v1/interact`, dans une session neuve et un
-monde simulé neuf : classeur Repas & Courses, Google Tasks et Agenda des tâches en mémoire, base SQLite temporaire.
+monde simulé neuf : classeur Repas & Courses, Google Tasks et Agenda des tâches en mémoire, base SQLite temporaire
+(carnet sportif de démo).
 Les identifiants Google, Budget, Litestream et Anthropic sont vidés avant le chargement de l'application : aucune
 écriture ne peut atteindre les vraies données. Seul Gemini est appelé, avec GEMINI_API_KEY.
 
@@ -18,7 +19,6 @@ import sys
 import tempfile
 import time
 from dataclasses import dataclass, field
-from datetime import date
 from pathlib import Path
 from typing import Callable, List, Optional, Sequence
 from unittest.mock import patch
@@ -72,6 +72,7 @@ def run_evaluation(
     from fastapi.testclient import TestClient
 
     from app.main import app
+    from app.core.clock import paris_today
     from tests.demo_scenarios import SCENARIOS, install_world, play, uninstall_world
 
     client = TestClient(app)
@@ -79,7 +80,7 @@ def run_evaluation(
     for scenario in [s for s in SCENARIOS if not scenario_ids or s.id in scenario_ids]:
         report = ScenarioReport(scenario.id, scenario.title, scenario.turns)
         for index in range(1, runs + 1):
-            world = install_world(date.today())
+            world = install_world(paris_today())  # jour de Paris, comme l'application
             calls_before, started = count_llm_calls(), time.perf_counter()
             responses: List[str] = []
             try:
@@ -109,7 +110,7 @@ def format_report(reports: Sequence[ScenarioReport], markdown: bool = False) -> 
         if markdown:
             lines.append(f"| {report.title} | {report.successes}/{total} ({rate:.0f} %) | {calls:.1f} | {seconds:.1f} s |")
         else:
-            lines.append(f"{report.id:<8} {report.successes:>2}/{total:<2} {rate:5.0f} %   appels LLM moy. {calls:.1f}   "
+            lines.append(f"{report.id:<10} {report.successes:>2}/{total:<2} {rate:5.0f} %   appels LLM moy. {calls:.1f}   "
                          f"durée moy. {seconds:.1f} s   — {report.title}")
     failures = [(report, run) for report in reports for run in report.runs if run.errors]
     if failures:
@@ -125,7 +126,7 @@ def format_report(reports: Sequence[ScenarioReport], markdown: bool = False) -> 
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--runs", type=int, default=10, help="passages par scénario (défaut : 10)")
-    parser.add_argument("--scenario", action="append", choices=["repas", "entretien"],
+    parser.add_argument("--scenario", action="append", choices=["repas", "sport", "entretien"],
                         help="scénario à jouer (répétable) ; défaut : les 3")
     parser.add_argument("--nlu-mode", choices=["agent", "legacy"], default="agent", help="défaut : agent (prod)")
     parser.add_argument("--sans-voie-rapide", action="store_true",
