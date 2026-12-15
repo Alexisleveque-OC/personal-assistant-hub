@@ -622,11 +622,13 @@ class IntentParser:
             )
 
         # 6. Tâches Google Tasks ("rappelle-moi d'...", "ajoute une tâche...")
+        # « Otis, rappelle moi… » (sans trait d'union : transcription vocale) est aussi une tâche.
+        task_text = strip_wake_word(cleaned)
         if (
-            (cleaned.startswith("rappelle-moi") and not re.search(r"\b(?:derni[èe]re?\s+(?:séance|seance|course|footing|sortie|renfo|renforcement|entraînement|entrainement)|ce\s+qu[' ]on\s+mange|mes\s+notes)\b", cleaned))
+            (re.match(r"rappelle[- ]?moi\b", task_text) and not re.search(r"\b(?:derni[èe]re?\s+(?:séance|seance|course|footing|sortie|renfo|renforcement|entraînement|entrainement)|ce\s+qu[' ]on\s+mange|mes\s+notes)\b", cleaned))
             or "ajoute la tâche" in cleaned
         ):
-            task_content = re.sub(r"^(?:rappelle-moi\s+(?:de\s+|d')?|ajoute la tâche\s+)", "", cleaned).strip()
+            task_content = re.sub(r"^(?:rappelle[- ]?moi\s+(?:de\s+|d')?|ajoute la tâche\s+)", "", task_text).strip()
             return ParsedIntent(
                 intent=IntentType.ADD_TASK,
                 confidence=0.88,

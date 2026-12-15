@@ -40,6 +40,8 @@ _TIME_WORDS = re.compile(
     re.IGNORECASE,
 )
 _MAX_TITLE_WORDS = 8
+# « sortir les poubelles, demain soir » : virgule de transcription vocale devant le jour, sans valeur.
+_COMMA_BEFORE_DAY = re.compile(r"\s*,\s*(?=(?:demain|apr[eè]s[- ]demain|aujourd['’]hui|ce\s+(?:soir|midi))\b)", re.IGNORECASE)
 
 
 class SimpleReminder(BaseModel):
@@ -51,10 +53,11 @@ class SimpleReminder(BaseModel):
 
 def parse_simple_reminder(query: str, today: Optional[date] = None) -> Optional[SimpleReminder]:
     match = _REMINDER.match(strip_wake_word(query.strip()))
-    if match is None or _NOT_SIMPLE.search(match.group(1)):
+    body = _COMMA_BEFORE_DAY.sub(" ", match.group(1)) if match else ""
+    if not body or _NOT_SIMPLE.search(body):
         return None
     reference = datetime.combine(today or paris_today(), time(12))
-    resolved = resolve_date_expression(match.group(1), now=reference)
+    resolved = resolve_date_expression(body, now=reference)
     action = " ".join(resolved.cleaned_query.split())
     if not action or len(action.split()) > _MAX_TITLE_WORDS or _TIME_WORDS.search(action):
         return None

@@ -8,6 +8,7 @@ from app.config import settings
 from app.core.clock import paris_today
 from app.core.dependencies import set_task_events_connector, set_tasks_connector
 from app.core.intent_parser import IntentParser
+from app.core.models import IntentType
 from app.handlers.fast_lane import is_fast_lane
 from app.handlers.task_handler import parse_simple_reminder
 from app.main import app
@@ -42,6 +43,19 @@ def test_simple_reminders(query, titre, echeance):
 ])
 def test_anything_else_is_left_to_the_agent(query):
     assert parse_simple_reminder(query, today=TODAY) is None
+
+
+@pytest.mark.parametrize("spoken", [
+    "rappelle moi de sortir les poubelles demain soir",
+    "Otis, rappelle-moi de sortir les poubelles demain soir.",
+    "Rappelle-moi de sortir les poubelles, demain soir.",
+])
+def test_spoken_variants_of_the_demo_reminder_stay_deterministic(spoken):
+    parsed = IntentParser().parse(spoken)
+    assert parsed.intent == IntentType.ADD_TASK
+    assert is_fast_lane(parsed, spoken)
+    reminder = parse_simple_reminder(spoken, today=TODAY)
+    assert (reminder.titre, reminder.echeance) == ("Sortir les poubelles (soir)", TODAY + timedelta(days=1))
 
 
 def test_simple_reminder_is_on_the_fast_lane_and_others_are_not():
