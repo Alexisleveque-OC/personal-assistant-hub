@@ -61,6 +61,9 @@ def resolve_meals_worksheet_name(available_worksheets: List[str], year: Optional
     return expected_name
 
 
+# Ligatures que NFKD ne décompose pas (comparaison de noms d'articles).
+_LIGATURES = str.maketrans({"œ": "oe", "Œ": "Oe", "æ": "ae", "Æ": "Ae"})
+
 WEEKDAY_ABBR_FR = ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."]
 
 
@@ -195,6 +198,8 @@ class MealsShoppingConnector(BaseConnector):
         """Normalise une chaîne (minuscules, sans accents, sans tirets/ponctuation, sans espaces superflus)."""
         if not text:
             return ""
+        # NFKD ne décompose pas les ligatures : « œufs » (dicté) doit rejoindre « Oeufs » (tapé au clavier).
+        text = text.translate(_LIGATURES)
         normalized = unicodedata.normalize("NFKD", text)
         stripped = "".join(c for c in normalized if not unicodedata.combining(c))
         cleaned = re.sub(r"[\-–—_'’‘/\\,.;:!?+*&()]+", " ", stripped)
@@ -564,6 +569,12 @@ class MealsShoppingConnector(BaseConnector):
             return rayons_map[norm_item], None
         if norm_item_clean in rayons_map:
             return rayons_map[norm_item_clean], None
+
+        # Singulier / pluriel simple : « œuf » retrouve « Œufs » du catalogue, et inversement.
+        stem_item = self._stem_tokens(norm_item_clean)
+        for cat_item, rayon in rayons_map.items():
+            if self._stem_tokens(cat_item) == stem_item:
+                return rayon, None
 
         # Recherche par sous-chaîne pour les articles composés
         for cat_item, rayon in rayons_map.items():
