@@ -39,7 +39,11 @@ from tests.tasks_fakes import FakeTaskEvents, FakeWritableTasks
 
 # Phrases exactes de la vidéo : ne pas les modifier sans refaire la vidéo.
 DINNER_TONIGHT = "Qu'est-ce qu'on mange ce soir ?"
+PROPOSE_CHEESY = "Ah… Propose-moi un repas chaud parmi mes recettes, j'aurais bien fait un truc avec beaucoup de fromage !"
+ACCEPT_TARTIFLETTE = "Ok pour une tartiflette !"
 WHICH_INGREDIENTS = "Il me faut quoi comme ingrédients ?"
+HAVE_POTATOES = "Ok, j'ai déjà les pommes de terre, ajoute le reste."
+# Variante déterministe (plat déjà prévu), gardée en non-régression.
 ADD_THE_REST = "J'ai déjà le beurre et le lait, tu peux ajouter le reste ?"
 SPORT_PLAN = "Prépare-moi une séance de fractionné pour ce soir, objectif : 10 km en moins de 50 minutes."
 SPORT_DONE = "J'ai fini ma séance : RPE 7, météo 3. Remarque : séance racontée devant la caméra."
@@ -54,8 +58,23 @@ TONIGHT_LUNCH, TONIGHT_DINNER = "Croque-monsieur", "Gratin dauphinois"
 TOMORROW_LUNCH, TOMORROW_DINNER = "Salade niçoise", "Chili sin carne"
 GRATIN_INGREDIENTS = ("Pommes de terre", "Crème fraîche", "Lait", "Beurre", "Ail", "Gruyère")
 ALREADY_HAVE = ("Beurre", "Lait")
-DEMO_RECIPES = (*DEFAULT_RECIPES, (TONIGHT_DINNER, GRATIN_INGREDIENTS))
-DEMO_INGREDIENT_RAYONS = (*DEFAULT_INGREDIENT_RAYONS, ("Pommes de terre", "Fruits & Légumes"), ("Ail", "Fruits & Légumes"))
+TARTIFLETTE = "Tartiflette"
+TARTIFLETTE_INGREDIENTS = ("Pommes de terre", "Reblochon", "Lardons", "Oignon", "Crème fraîche")
+CHEESY_DISHES = ("tartiflette", "raclette", "croziflette")  # plats du carnet de démo riches en fromage
+DEMO_RECIPES = (
+    *DEFAULT_RECIPES,
+    (TONIGHT_DINNER, GRATIN_INGREDIENTS),
+    (TARTIFLETTE, TARTIFLETTE_INGREDIENTS),
+    ("Raclette", ("Pommes de terre", "Fromage à raclette", "Charcuterie")),
+    ("Croziflette", ("Crozets", "Reblochon", "Lardons", "Oignon")),
+    ("Salade niçoise", ("Salade", "Thon", "Tomates", "Œufs", "Olives")),
+)
+DEMO_INGREDIENT_RAYONS = (
+    *DEFAULT_INGREDIENT_RAYONS, ("Pommes de terre", "Fruits & Légumes"), ("Ail", "Fruits & Légumes"),
+    ("Reblochon", "Frais"), ("Lardons", "Frais"), ("Fromage à raclette", "Frais"), ("Charcuterie", "Frais"),
+    ("Crozets", "Épicerie"), ("Salade", "Fruits & Légumes"), ("Thon", "Épicerie"), ("Tomates", "Fruits & Légumes"),
+    ("Olives", "Épicerie"),
+)
 
 
 @dataclass
@@ -76,14 +95,17 @@ class DemoScenario:
     title: str
     turns: Sequence[str]
     check: Callable[[DemoWorld, List[str]], List[str]]
+    dinner_tonight: str = TONIGHT_DINNER  # « » : rien de prévu ce soir
 
 
-def install_world(today: date, eggs_in_catalog: str = "Œufs") -> DemoWorld:
-    """Installe le monde simulé. `eggs_in_catalog` : orthographe des œufs dans Ingredients_Rayons (« Œufs », « Oeufs »)."""
+def install_world(today: date, eggs_in_catalog: str = "Œufs", dinner_tonight: str = TONIGHT_DINNER) -> DemoWorld:
+    """Installe le monde simulé. `eggs_in_catalog` : orthographe des œufs dans Ingredients_Rayons (« Œufs », « Oeufs »).
+
+    `dinner_tonight` : plat prévu ce soir, vide pour « rien de prévu »."""
     sheet = build_meals_spreadsheet(MealsSheetState(
         today=today,
         waiting=[("Pain", False)],
-        meals={today: (TONIGHT_LUNCH, TONIGHT_DINNER), today + timedelta(days=1): (TOMORROW_LUNCH, TOMORROW_DINNER)},
+        meals={today: (TONIGHT_LUNCH, dinner_tonight), today + timedelta(days=1): (TOMORROW_LUNCH, TOMORROW_DINNER)},
         recipes=DEMO_RECIPES,
     ))
     catalog = sheet.worksheet("Ingredients_Rayons")
@@ -180,6 +202,34 @@ def _added_keys(world: DemoWorld) -> List[str]:
 
 
 EXPECTED_RECIPE_ADDS = sorted(item_key(name) for name in GRATIN_INGREDIENTS if name not in ALREADY_HAVE)
+
+
+EXPECTED_TARTIFLETTE_ADDS = sorted(item_key(name) for name in TARTIFLETTE_INGREDIENTS if name != "Pommes de terre")
+
+
+def _check_cheesy_dinner(world: DemoWorld, responses: List[str]) -> List[str]:
+    errors = []
+    nothing, proposal, accepted, ingredients, added_reply = responses
+    if "rien de prévu" not in nothing.lower():
+        errors.append(f"tour 1 : rien n'est prévu ce soir, Otis doit le dire : « {nothing} »")
+    if not any(dish in proposal.lower() for dish in CHEESY_DISHES):
+        errors.append(f"tour 2 : proposition attendue parmi {CHEESY_DISHES} : « {proposal} »")
+    dinner = planned_meals(world.sheet)[world.today.strftime("%d/%m/%Y")][1]
+    if dinner != TARTIFLETTE:
+        errors.append(f"tour 3 : dîner de ce soir « {dinner} », attendu {TARTIFLETTE} ; réponse « {accepted} »")
+    missing = [name for name in TARTIFLETTE_INGREDIENTS if name.lower() not in ingredients.lower()]
+    if missing:
+        errors.append(f"tour 4 : ingrédients non cités {missing} : « {ingredients} »")
+    added = _added_keys(world)
+    if added != EXPECTED_TARTIFLETTE_ADDS:
+        errors.append(f"tour 5 : articles ajoutés (clés) : {added}, attendus : {EXPECTED_TARTIFLETTE_ADDS}")
+    not_cited = [name for name in TARTIFLETTE_INGREDIENTS if name.lower() not in added_reply.lower()]
+    if not_cited:
+        errors.append(f"tour 5 : la confirmation doit citer les ajouts et l'exclusion, manquent {not_cited} : « {added_reply} »")
+    for marker in ("?", "(s)"):
+        if marker in added_reply:
+            errors.append(f"tour 5 : « {marker} » inattendu : « {added_reply} »")
+    return errors
 
 
 def _check_recipe(world: DemoWorld, responses: List[str]) -> List[str]:
@@ -292,16 +342,21 @@ def _check_reminder(world: DemoWorld, responses: List[str]) -> List[str]:
 
 SCENARIOS: Tuple[DemoScenario, ...] = (
     DemoScenario(
-        "repas", "Repas : menu du soir, ingrédients, ajout du reste aux courses",
-        (DINNER_TONIGHT, WHICH_INGREDIENTS, ADD_THE_REST), _check_recipe,
+        "repas", "Repas : rien ce soir, Gemini propose un plat du carnet, ingrédients, ajout du reste aux courses",
+        (DINNER_TONIGHT, PROPOSE_CHEESY, ACCEPT_TARTIFLETTE, WHICH_INGREDIENTS, HAVE_POTATOES), _check_cheesy_dinner,
+        dinner_tonight="",
     ),
     DemoScenario("sport", "Sport : séance préparée par Gemini, validée, trophée débloqué", (SPORT_PLAN, SPORT_DONE),
                  _check_sport),
     DemoScenario("entretien", "Agenda : entretien d'embauche, avec une réplique", (JOB_INTERVIEW,), _check_interview),
 )
 
-# Première version de la démo : non-régression hors-ligne (non jouée par l'évaluation).
+# Versions précédentes de la démo : non-régression hors-ligne (non jouées par l'évaluation).
 FIRST_SCENARIOS: Tuple[DemoScenario, ...] = (
+    DemoScenario(
+        "recette", "Repas prévu : ingrédients puis ajout du reste aux courses, sans LLM",
+        (DINNER_TONIGHT, WHICH_INGREDIENTS, ADD_THE_REST), _check_recipe,
+    ),
     DemoScenario("courses", "Action concrète : 2 articles aux courses", (ADD_GROCERIES,), _check_groceries),
     DemoScenario("menus", "Conversation : repas de ce soir puis de demain", (DINNER_TONIGHT, AND_TOMORROW), _check_meals),
     DemoScenario("tache", "Outil Google : tâche pour demain dans Google Tasks", (TRASH_REMINDER,), _check_reminder),

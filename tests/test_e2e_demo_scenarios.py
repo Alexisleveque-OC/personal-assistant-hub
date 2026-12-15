@@ -30,7 +30,7 @@ from tests.demo_scenarios import (
 )
 from tests.meals_fakes import waiting_rows
 
-DETERMINISTIC = [s for s in (*SCENARIOS, *FIRST_SCENARIOS) if s.id != "sport"]
+DETERMINISTIC = [s for s in (*SCENARIOS, *FIRST_SCENARIOS) if s.id not in ("sport", "repas")]  # Gemini : voir test_e2e_demo_gemini.py
 GROCERIES = next(s for s in FIRST_SCENARIOS if s.id == "courses")
 
 
@@ -49,7 +49,7 @@ def nlu_mode(request, isolate_sqlite_database, monkeypatch):
 
 @pytest.mark.parametrize("scenario", DETERMINISTIC, ids=[s.id for s in DETERMINISTIC])
 def test_demo_scenario_exact_phrases(scenario, nlu_mode):
-    world = install_world(date.today())
+    world = install_world(date.today(), dinner_tonight=scenario.dinner_tonight)
     responses = play(TestClient(app), scenario.turns, f"demo-{scenario.id}-{nlu_mode}")
     errors = scenario.check(world, responses)
     assert not errors, f"[{scenario.id} / {nlu_mode}] réponses {responses}\n  - " + "\n  - ".join(errors)

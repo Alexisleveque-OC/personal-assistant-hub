@@ -80,7 +80,7 @@ def run_evaluation(
     for scenario in [s for s in SCENARIOS if not scenario_ids or s.id in scenario_ids]:
         report = ScenarioReport(scenario.id, scenario.title, scenario.turns)
         for index in range(1, runs + 1):
-            world = install_world(paris_today())  # jour de Paris, comme l'application
+            world = install_world(paris_today(), dinner_tonight=scenario.dinner_tonight)  # jour de Paris, comme l'app
             calls_before, started = count_llm_calls(), time.perf_counter()
             responses: List[str] = []
             try:

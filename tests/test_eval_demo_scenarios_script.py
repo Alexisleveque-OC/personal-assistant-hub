@@ -24,10 +24,10 @@ def offline_app(isolate_sqlite_database, monkeypatch):
 
 
 def test_each_scenario_is_played_n_times_and_reported(offline_app):
-    reports = script.run_evaluation(2, ["repas", "entretien"], count_llm_calls=lambda: 0)
-    assert [(r.id, r.successes, len(r.runs)) for r in reports] == [("repas", 2, 2), ("entretien", 2, 2)]
+    reports = script.run_evaluation(2, ["entretien"], count_llm_calls=lambda: 0)
+    assert [(r.id, r.successes, len(r.runs)) for r in reports] == [("entretien", 2, 2)]
     text = script.format_report(reports)
-    assert "repas       2/2    100 %" in text and "Détail des échecs" not in text
+    assert "entretien   2/2    100 %" in text and "Détail des échecs" not in text
 
 
 def test_failures_are_detailed_with_the_phrase_and_the_answer(offline_app):
@@ -35,15 +35,15 @@ def test_failures_are_detailed_with_the_phrase_and_the_answer(offline_app):
         [report] = script.run_evaluation(1, ["repas"], count_llm_calls=lambda: 0)
     assert report.successes == 0
     text = script.format_report([report], markdown=True)
-    assert "| Repas : menu du soir, ingrédients, ajout du reste aux courses | 0/1 (0 %) |" in text
+    assert "| Repas : rien ce soir, Gemini propose un plat du carnet, ingrédients, ajout du reste aux courses | 0/1 (0 %) |" in text
     assert "« Qu'est-ce qu'on mange ce soir ? » →" in text
     assert "✗" in text
 
 
 def test_all_scenarios_are_played_by_default(offline_app):
-    """Sans --scenario : repas, sport (Gemini, ici absent donc en échec) et entretien."""
+    """Sans --scenario : repas et sport (Gemini, ici absent donc en échec), puis entretien."""
     reports = script.run_evaluation(1, [], count_llm_calls=lambda: 0)
-    assert [(r.id, r.successes) for r in reports] == [("repas", 1), ("sport", 0), ("entretien", 1)]
+    assert [(r.id, r.successes) for r in reports] == [("repas", 0), ("sport", 0), ("entretien", 1)]
 
 
 def test_real_data_settings_are_blanked_before_the_app_loads(monkeypatch, tmp_path):
