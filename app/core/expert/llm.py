@@ -5,13 +5,15 @@ suivant, comme l'exige l'API. Repli serveur `fallbacks: "default"` : si Sonnet r
 le modèle de repli recommandé par Anthropic (facturé à son tarif).
 """
 import logging
-from typing import Any, Dict, List, Optional, Protocol
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Protocol
 
-import anthropic
 from pydantic import BaseModel
 
 from app.config import settings
 from app.core.expert.errors import ExpertLLMError, ExpertUnavailableError
+
+if TYPE_CHECKING:
+    import anthropic
 
 logger = logging.getLogger(__name__)
 
@@ -61,6 +63,8 @@ class ClaudeExpertLLM:
 
     def _sdk(self) -> Any:
         if self._client is None:
+            import anthropic  # paresseux : 0,8 s d'import évitées au démarrage à froid (ROADMAP.md)
+
             self._client = anthropic.AsyncAnthropic(api_key=self.api_key, timeout=self.timeout, max_retries=1)
         return self._client
 
@@ -80,6 +84,8 @@ class ClaudeExpertLLM:
         }
         if tools:
             request["tools"] = tools
+        import anthropic  # paresseux, voir _sdk()
+
         try:
             message = await self._sdk().beta.messages.create(**request)
         except anthropic.APIConnectionError as exc:  # délai dépassé compris
@@ -104,6 +110,8 @@ class ClaudeExpertLLM:
 
 
 def _status_error(exc: "anthropic.APIStatusError") -> Exception:
+    import anthropic  # paresseux, voir ClaudeExpertLLM._sdk()
+
     detail = f"HTTP {exc.status_code} : {exc.message}"
     if isinstance(exc, (anthropic.AuthenticationError, anthropic.PermissionDeniedError)):
         return ExpertUnavailableError(f"Clé ANTHROPIC_API_KEY refusée par Claude ({detail}).")
