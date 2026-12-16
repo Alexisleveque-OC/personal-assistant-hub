@@ -1,4 +1,4 @@
-const CACHE_NAME = "pah-pwa-cache-v61";
+const CACHE_NAME = "pah-pwa-cache-v62";
 const ASSETS_TO_CACHE = [
   "/app",
   "/static/styles/hub.css",
@@ -129,26 +129,16 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Pour les fichiers JS de logique (views, config, api, speech) : Network-First pour actualisation immédiate
-  if (url.pathname.startsWith("/static/js/") || url.pathname.startsWith("/static/app.js")) {
-    event.respondWith(
-      // `no-cache` : revalide auprès du serveur au lieu d'une copie heuristiquement « fraîche » du cache HTTP.
-      fetch(event.request, { cache: "no-cache" })
-        .then((networkResponse) => {
-          if (networkResponse && networkResponse.status === 200) {
-            const responseToCache = networkResponse.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, responseToCache));
-          }
-          return networkResponse;
-        })
-        .catch(() => caches.match(event.request))
-    );
-    return;
-  }
-
-  // Pour les assets de l'application (HTML, CSS, JS, icônes) : Stale-While-Revalidate
+  // Coquille de l'app (HTML, CSS, JS, icônes) : Stale-While-Revalidate, JS compris. Servie depuis le cache sans
+  // attendre le réseau : pendant un démarrage à froid de Cloud Run, le JS « réseau d'abord » laissait l'app inerte
+  // jusqu'au réveil du serveur (mesure du 16/12 : 15,3 s pour 15 s de réveil, ROADMAP.md). La copie en cache est
+  // revalidée en arrière-plan ; une nouvelle version complète arrive par le précache du nouveau service worker
+  // (bump de CACHE_NAME), suivi d'un rechargement (sw_register.js).
+  // `ignoreSearch` : index.html et les raccourcis versionnent leurs URL (?v=, ?action=), inconnues du précache.
+  // `ignoreVary` : le serveur répond `Vary: Origin` (CORS) ; le précache est fait sans Origin, les modules JS en
+  // envoient un : sans cette option, aucun module précaché n'était retrouvé.
   event.respondWith(
-    caches.match(event.request).then((cachedResponse) => {
+    caches.match(event.request, { ignoreSearch: true, ignoreVary: true }).then((cachedResponse) => {
       const fetchPromise = fetch(event.request, { cache: "no-cache" }).then((networkResponse) => {
         if (networkResponse && networkResponse.status === 200 && event.request.method === "GET") {
           const responseToCache = networkResponse.clone();
