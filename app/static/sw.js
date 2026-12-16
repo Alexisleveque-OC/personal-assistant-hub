@@ -1,4 +1,4 @@
-const CACHE_NAME = "pah-pwa-cache-v62";
+const CACHE_NAME = "pah-pwa-cache-v63";
 const ASSETS_TO_CACHE = [
   "/app",
   "/static/styles/hub.css",
@@ -11,6 +11,7 @@ const ASSETS_TO_CACHE = [
   "/static/js/ui_shell.js",
   "/static/js/sheets.js",
   "/static/js/home_model.js",
+  "/static/js/home_cache.js",
   "/static/js/audio_focus.js",
   "/static/js/offline_outbox.js",
   "/static/js/api.js",
