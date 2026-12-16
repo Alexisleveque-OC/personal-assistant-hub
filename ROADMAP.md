@@ -95,11 +95,27 @@ Recommandation : A + B + C + D (gratuits, faits dans cette branche) règlent le 
 répond tout de suite, la question part dès que le serveur est réveillé, et la file hors-ligne existe déjà. Ensuite,
 mesurer en prod la part Cloud Run/Litestream, puis décider E (quasi gratuit) et éventuellement H sur créneaux courts.
 
-## 3. Étapes
+## 3. Résultats après correctifs (mêmes bancs)
+
+| Mesure | Avant | Après |
+|---|---|---|
+| `import app.main` | 1,42-1,46 s | 0,67-0,79 s |
+| PWA, réveil simulé 15 s : JS exécuté | 15,2-15,4 s | **0,21-0,30 s** |
+| PWA, réveil simulé 15 s : bulle remplie (dernier état connu) | 15,3-15,4 s | **0,21-0,26 s** |
+| PWA, réveil simulé 15 s : réponse à une question | après le réveil | inchangé : après le réveil (la question s'affiche tout de suite) |
+
+Trouvé en route : le serveur répond `Vary: Origin` (middleware CORS) sur tous les fichiers statiques. Le précache est
+fait sans en-tête Origin, les modules JS en envoient un : le Cache API ne les retrouvait donc jamais au premier
+lancement (`ignoreVary` corrige ; vérifié dans Chromium). Sous l'ancienne stratégie réseau d'abord, ça ne se voyait pas.
+
+Limites : seule la réponse d'Otis dépend encore du réveil du serveur ; les mesures prod restent à faire (section 2,
+correctifs E à I), le banc ne reproduit ni le téléphone ni le réseau mobile.
+
+## 4. Étapes
 - [x] 1. Mesures serveur, PWA et lecture de la config Cloud Run (ci-dessus).
-- [ ] 2. A : service worker, JS depuis le cache ; test qui verrouille la stratégie.
-- [ ] 3. B : accueil depuis le dernier état connu ; test du cache local.
-- [ ] 4. C : mot d'éveil démarré après le premier affichage ; test.
-- [ ] 5. D : import paresseux d'`anthropic` ; test « l'import de l'app ne charge pas `anthropic` ».
-- [ ] 6. E2E Chromium : serveur froid simulé 10 s, l'accueil est utilisable et rempli en moins de 3 s.
-- [ ] 7. Mesure en prod avant/après (gestes dans la PR), puis décision sur E à I.
+- [x] 2. A : service worker, coquille (JS compris) depuis le cache, `ignoreSearch` + `ignoreVary` ; test sous Node avec un serveur qui ne répond jamais.
+- [x] 3. B : accueil depuis le dernier état connu (`home_cache.js`) ; tests du cache local.
+- [x] 4. C : mot d'éveil démarré après le chargement et un moment d'inactivité (`when_idle.js`) ; tests.
+- [x] 5. D : import paresseux d'`anthropic` ; test « l'import de l'app ne charge pas `anthropic` ».
+- [x] 6. E2E Chromium (`tests/test_e2e_cold_start.py`) : serveur endormi 10 s, accueil utilisable et rempli en < 3 s, question affichée tout de suite puis répondue au réveil. Échoue avec le service worker de `main`.
+- [ ] 7. Mesure en prod avant/après (gestes dans la PR), puis décision d'Alexis sur E à I.
