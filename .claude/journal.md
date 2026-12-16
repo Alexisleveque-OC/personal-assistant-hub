@@ -28,6 +28,10 @@
 - [ ] Mettre à jour les actions GitHub (Node 20 déprécié).
 
 ## Historique des sessions
+### 2026-12-16 07:00 — Lenteur au lancement : mesurer puis corriger (gratuit)
+- Objectif : Otis utilisable en quelques secondes à l'ouverture, en restant dans le gratuit de Cloud Run.
+- Mesures (détail dans `ROADMAP.md`) : serveur prêt en ~1,5 s en local (dont 0,8 s pour le SDK `anthropic`) ; dans la PWA, le JS est servi « réseau d'abord » par le service worker, donc la page reste morte pendant tout le démarrage à froid (15 s simulées → JS à 15,3 s).
+- Suite : correctifs gratuits (JS depuis le cache, accueil depuis le dernier état, mot d'éveil différé, import paresseux), PR ; changements Cloud Run proposés à Alexis, non faits.
 ### 2026-12-15 15:00 — Démo vidéo CV : mot d'éveil et fil ouvert depuis l'accueil
 - Fait : `sheetForQuery` (`ui_shell.js`) + événement `otis-query` envoyé par `sendInteraction`/`sendAudioInteraction` → la coquille ouvre la feuille Conversation si l'on est sur l'accueil ; rattrapage hors-ligne exclu ; SW v61. E2E navigateur ajouté ; E2E « Approfondir » adapté (réponse simulée, aucun appel Claude). Script vidéo (Claude Doc) : intro Otis fermé, « Otis » + bip pour la 1re phrase, puis appui micro.
 - Décisions : le fil s'ouvre dès l'envoi (on voit la question et l'attente), pour toute question posée depuis l'accueil.
