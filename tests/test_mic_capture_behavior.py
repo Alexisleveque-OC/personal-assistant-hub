@@ -19,7 +19,10 @@ const extractCommandAfterWakeWord = () => "";
 const pauseWakeWordDetector = () => {};
 const resumeWakeWordDetector = () => {};
 const registerWakeCapture = () => {};
-const startWakeWordDetection = () => {};
+let wakeStarts = 0;
+const startWakeWordDetection = () => { wakeStarts += 1; };
+const idleQueue = [];
+const runWhenPageIdle = (fn) => idleQueue.push(fn);
 
 let now = 0;
 Object.defineProperty(globalThis, "performance", { value: { now: () => now }, configurable: true });
@@ -193,3 +196,15 @@ print({ sent, dictated, once, toasts, notAllowed });
     assert out["sent"] == [2000, 1500]  # après un refus du micro, la dictée suivante repart vers Otis
     assert out["toasts"] == ["Message trop court : rien n'a été envoyé."]
     assert out["notAllowed"] == 1
+
+
+def test_hands_free_starts_only_once_the_page_is_idle_not_during_the_first_paint():
+    """Lancement à froid (ROADMAP.md, 16/12) : Vosk (moteur WASM, modèle de 42 Mo, micro) attend que l'accueil soit affiché."""
+    out = run_node(FAKE_BROWSER + js_source("mic_capture.js", strip_imports=True) + """
+state.wakeWordEnabled = true;
+initSpeechRecognition(() => {}, () => {}, () => {});
+const before = wakeStarts;
+idleQueue.forEach((fn) => fn());
+console.log(JSON.stringify({ before, after: wakeStarts }));
+""")
+    assert out == {"before": 0, "after": 1}

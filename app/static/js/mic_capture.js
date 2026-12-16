@@ -7,6 +7,7 @@ import { voiceDiagLog } from "./voice_diag_log.js";
 import {
   extractCommandAfterWakeWord, pauseWakeWordDetector, registerWakeCapture, resumeWakeWordDetector, startWakeWordDetection,
 } from "./wake_word.js";
+import { runWhenPageIdle } from "./when_idle.js";
 
 export const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 
@@ -344,9 +345,9 @@ export function initSpeechRecognition(onResultCallback, onNotAllowedCallback, on
   // Réveil « Otis » : enchaîne sur la dictée (ou envoie la commande dite après le mot-clé)
   registerWakeCapture({ onWake: defaultWakeTrigger, isBusy: () => isRecording });
 
-  // Wake Word discret in-app ("Otis") si activé
+  // Wake Word discret in-app ("Otis") si activé : après le premier affichage (lancement à froid, ROADMAP.md)
   if (state.wakeWordEnabled) {
-    startWakeWordDetection();
+    runWhenPageIdle(startWakeWordDetection);
   }
 }
 

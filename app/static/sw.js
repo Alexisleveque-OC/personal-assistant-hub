@@ -1,4 +1,4 @@
-const CACHE_NAME = "pah-pwa-cache-v63";
+const CACHE_NAME = "pah-pwa-cache-v64";
 const ASSETS_TO_CACHE = [
   "/app",
   "/static/styles/hub.css",
@@ -27,6 +27,7 @@ const ASSETS_TO_CACHE = [
   "/static/js/tts.js",
   "/static/js/mic_capture.js",
   "/static/js/wake_word.js",
+  "/static/js/when_idle.js",
   "/static/js/undo_bar.js",
   "/static/js/expert_reply.js",
   "/static/js/tts_stop.js",
