@@ -46,8 +46,14 @@ from app.core.sport_coach_service import SportCoachService
 logger = logging.getLogger(__name__)
 
 # Outils laissés à l'expert Claude : les suites utiles d'un conseil. Les déclarations d'outils pèsent ~78 % des tokens
-# d'entrée (payants) ; sport, repas et budget restent à Gemini (décisions utilisateur du 23/11/2026).
-EXPERT_TOOL_NAMES = frozenset({"add_task", "get_tasks", "get_agenda", "add_shopping_items", "save_note"})
+# d'entrée (payants) ; le budget reste à Gemini (décision utilisateur du 23/11/2026). Séances et carnet de recettes
+# ajoutés le 17/12/2026 (accord d'Alexis, ~3 000 tokens de plus par appel) : l'expert proposait de modifier une
+# séance ou des plats du carnet sans pouvoir le faire.
+EXPERT_TOOL_NAMES = frozenset({
+    "add_task", "get_tasks", "get_agenda", "add_shopping_items", "save_note",
+    "find_sport_sessions", "get_sport_session", "update_sport_session", "plan_sport_session", "log_sport_session",
+    "list_recipes", "get_recipe",
+})
 
 _agent_llm: Optional[AgentLLM] = None
 _expert_llm: Optional[ExpertLLM] = None

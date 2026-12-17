@@ -30,7 +30,11 @@ def escalation_tool_definitions() -> List[AgentTool]:
             "Passe la main à l'expert, un modèle plus puissant, quand la demande sort de tes outils (question générale, "
             "conseil, explication, bricolage, santé, achat, cuisine hors carnet…) ou demande un raisonnement en "
             "plusieurs étapes. Ne l'utilise pas pour une action ou une lecture simple sur les courses, repas, sport, "
-            "tâches, agenda ou notes : tu sais les traiter. Après cet appel, n'écris rien : l'expert répond."
+            "tâches, agenda ou notes : tu sais les traiter. Garde aussi : une action qui enchaîne plusieurs outils "
+            "(recopier ou déplacer une séance, modifier plusieurs séances) ; une information manquante (montant, "
+            "catégorie, jour) : pose la question toi-même ; des idées de repas : list_recipes et propose des plats "
+            "du carnet, sauf si l'utilisateur demande explicitement un plat hors de son carnet. "
+            "Après cet appel, n'écris rien : l'expert répond."
         ),
         args_model=EscalateArgs,
         handler=lambda args: EscalationRequest(question=args.question),

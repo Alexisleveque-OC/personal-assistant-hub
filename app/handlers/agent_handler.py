@@ -167,8 +167,15 @@ async def handle_agent_turn(
         ),
         spoken=spoken,
         data=data,
-        llm_model=getattr(service.llm, "last_model", None),
+        llm_model=_answering_model(reply, service),
     )
+
+
+def _answering_model(reply: CascadeReply, service: Any) -> Optional[str]:
+    """Modèle journalisé : celui de l'expert quand il a répondu, sinon le dernier modèle Gemini appelé."""
+    if reply.level == "expert" and reply.expert_model:
+        return reply.expert_model
+    return getattr(service.llm, "last_model", None)
 
 
 def _remember_recipe(session_ctx: Dict[str, Any], executions: List[ToolExecution]) -> None:

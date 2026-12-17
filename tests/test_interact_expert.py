@@ -122,7 +122,11 @@ def test_expert_only_gets_the_light_follow_up_tools(db):
     _ask("Comment changer la porte de mon frigo ?")
 
     names = {t["name"] for t in claude.requests[0]["tools"]}
-    assert names == {"add_task", "get_tasks", "get_agenda", "add_shopping_items", "save_note"}
+    assert names == {
+        "add_task", "get_tasks", "get_agenda", "add_shopping_items", "save_note",
+        "find_sport_sessions", "get_sport_session", "update_sport_session", "plan_sport_session", "log_sport_session",
+        "list_recipes", "get_recipe",
+    }  # sport et carnet de recettes ajoutés le 17/12/2026 ; budget toujours exclu
 
 
 def test_an_answer_more_than_10_minutes_after_the_expert_question_goes_back_to_gemini(db):
