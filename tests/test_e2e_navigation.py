@@ -254,3 +254,31 @@ def test_theme_switch_applies_and_persists_across_reloads(page):
     page.reload()
     _wait_home(page)
     assert page.get_attribute("html", "data-theme") == toggled
+
+
+# ---------- Bouton retour d'Android (retour d'Alexis du 17/12) : ferme la couche du dessus, ne quitte pas l'app ----------
+
+def test_back_button_closes_the_menu_then_the_sheet_and_stays_in_the_app(page, base_url):
+    page.click("#btn-open-drawer")
+    page.wait_for_selector("#drawer.is-open")
+    page.go_back()
+    page.wait_for_selector("#drawer:not(.is-open)")
+    assert page.url.startswith(f"{base_url}/app")
+
+    page.click("#btn-open-drawer")
+    page.click(".drawer__item[data-section='courses']")
+    _wait_open(page, "view-shopping")
+    page.go_back()
+    _wait_home(page)
+    assert not _is_open(page, "view-shopping")
+    assert page.url.startswith(f"{base_url}/app")
+
+
+def test_back_button_after_closing_with_the_cross_does_not_need_two_presses(page, base_url):
+    page.click("#bubble-taches")
+    _wait_open(page, "view-tasks")
+    assert page.evaluate("history.state") == {"otisLayer": True}
+    page.click("#view-tasks [data-sheet-close]")
+    _wait_home(page)
+    # L'entrée posée à l'ouverture est retirée : un seul retour depuis l'accueil quitte l'app, comme avant.
+    page.wait_for_function("history.state === null")

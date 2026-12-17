@@ -4,6 +4,7 @@ import { state } from "./config.js";
 import { showToastInfo } from "./toast.js";
 import { SECTIONS, sectionForSheet, sheetForQuery, placeholderForSheet, greetingFor, formatLongDate } from "./ui_shell.js";
 import { createSheetManager, bindSheetInteractions } from "./sheets.js";
+import { bindBackButton } from "./back_button.js";
 import { scrollConversationToEnd } from "./views/chat_view.js";
 import { fetchShoppingList } from "./views/shopping_view.js";
 import { loadTasks } from "./views/tasks_view.js";
@@ -47,6 +48,7 @@ export function initShell() {
     burger: document.getElementById("btn-open-drawer"),
   });
   bindSheetInteractions(manager, document);
+  bindBackButton(manager, window); // retour d'Android : ferme le menu ou la feuille au lieu de quitter l'app
   initDuePicker();
   initSportSheet(manager);
   initBudget(manager);
