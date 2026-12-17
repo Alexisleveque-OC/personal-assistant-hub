@@ -8,6 +8,7 @@ export function createSheetManager({ getSheet, app, drawer, backdrop, burger }) 
   // Pile des feuilles ouvertes : [{ el, trigger }], la dernière est au-dessus.
   const stack = [];
   const listeners = [];
+  const layerListeners = []; // menu ou feuilles ouverts/fermés (bouton retour, back_button.js)
   let drawerTrigger = null;
 
   function requireSheet(id) {
@@ -27,6 +28,7 @@ export function createSheetManager({ getSheet, app, drawer, backdrop, burger }) 
     const covered = stack.length > 0 || drawer.classList.contains("is-open");
     app.inert = covered;
     backdrop.classList.toggle("is-open", covered);
+    layerListeners.forEach((fn) => fn());
   }
 
   function hide(el) {
@@ -106,8 +108,12 @@ export function createSheetManager({ getSheet, app, drawer, backdrop, burger }) 
     listeners.push(fn);
   }
 
+  function onLayersChange(fn) {
+    layerListeners.push(fn);
+  }
+
   return {
-    openSheet, openSection, closeTop, closeAll, openDrawer, closeDrawer, handleEscape, onChange, topSheetId,
+    openSheet, openSection, closeTop, closeAll, openDrawer, closeDrawer, handleEscape, onChange, onLayersChange, topSheetId,
     isDrawerOpen: () => drawer.classList.contains("is-open"),
   };
 }

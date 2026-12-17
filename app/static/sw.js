@@ -1,10 +1,11 @@
-const CACHE_NAME = "pah-pwa-cache-v64";
+const CACHE_NAME = "pah-pwa-cache-v65";
 const ASSETS_TO_CACHE = [
   "/app",
   "/static/styles/hub.css",
   "/static/styles/app.css",
   "/static/app.js",
   "/static/js/app_shell.js",
+  "/static/js/back_button.js",
   "/static/js/hands_free.js",
   "/static/js/sw_register.js",
   "/static/js/config.js",
