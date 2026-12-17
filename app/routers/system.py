@@ -1,8 +1,9 @@
 """Router FastAPI pour les routes système, monitoring et préchauffage de cache."""
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
 from app.config import settings
 from app.core.dependencies import get_meals_connector
+from app.core.security import verify_api_key
 
 router = APIRouter(tags=["System"])
 
@@ -29,7 +30,7 @@ async def health_check():
     }
 
 
-@router.get("/api/v1/llm/stats")
+@router.get("/api/v1/llm/stats", dependencies=[Depends(verify_api_key)])
 async def get_llm_stats():
     """Fournit les métriques et quotas de l'assistant LLM Gemini."""
     from app.core.llm.gemini_client import get_gemini_client
@@ -37,7 +38,7 @@ async def get_llm_stats():
     return client.get_usage_stats()
 
 
-@router.post("/api/v1/cache/warmup")
+@router.post("/api/v1/cache/warmup", dependencies=[Depends(verify_api_key)])
 async def trigger_cache_warmup():
     """Déclenche le préchauffage en mémoire des catalogues de données."""
     connector = get_meals_connector()
