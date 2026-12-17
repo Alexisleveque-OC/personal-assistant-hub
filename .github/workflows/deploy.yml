@@ -65,6 +65,7 @@ jobs:
           GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
           GCP_REGION: ${{ secrets.GCP_REGION }}
           API_KEY: ${{ secrets.API_KEY }}
+          DEV_READ_API_KEY: ${{ secrets.DEV_READ_API_KEY }}
           SHEET_ID: ${{ secrets.SPREADSHEET_MEALS_SHOPPING_ID }}
           SPORT_SHEET_ID: ${{ secrets.SPREADSHEET_SPORT_ID }}
           BUDGET_SHEET_ID: ${{ secrets.SPREADSHEET_BUDGET_ID }}
@@ -104,6 +105,10 @@ jobs:
           # Agenda & Tasks : OAuth utilisateur (jeton obtenu par scripts/google_oauth_login.py)
           if [ -n "$GOOGLE_OAUTH_REFRESH_TOKEN" ]; then
             ENV_VARS="${ENV_VARS},GOOGLE_OAUTH_CLIENT_ID=${GOOGLE_OAUTH_CLIENT_ID},GOOGLE_OAUTH_CLIENT_SECRET=${GOOGLE_OAUTH_CLIENT_SECRET},GOOGLE_OAUTH_REFRESH_TOKEN=${GOOGLE_OAUTH_REFRESH_TOKEN}"
+          fi
+          # Clé de lecture des sessions de développement (journal, retours, notes « à dev ») : absente = désactivée
+          if [ -n "$DEV_READ_API_KEY" ]; then
+            ENV_VARS="${ENV_VARS},DEV_READ_API_KEY=${DEV_READ_API_KEY}"
           fi
           # Interrupteur NLU (legacy|agent) : variable GitHub, car --set-env-vars écrase les réglages manuels
           if [ -n "$NLU_MODE" ]; then
