@@ -20,17 +20,23 @@
 
 ## À faire
 - [ ] Cloud Run : vérifier que le tag `pr-2` (révision 00088) est supprimé (son adresse démarrerait une seconde instance sur la même base Litestream). Proposé à Alexis, pas fait : étape `update-traffic --to-latest` dans `deploy.yml`.
-- [ ] Lecture du journal de prod : secret GitHub créé et déployé (17/12). Environnement cloud personnel `personal-assistant-hub` créé (variable `OTIS_BASE_URL`) ; Alexis y ajoute le secret réseau (hôte du service, en-tête `X-API-Key`), puis nouvelle session sur cet environnement : `scripts/read_dev_journal.py`.
-- [ ] PR #7 (bouton retour d'Android) : à merger, puis gestes de la PR sur le téléphone.
+- [ ] PR `claude/serene-volta-2nvpo3` (expert Claude et courses) : merge, puis gestes de la PR ; relancer le workflow « Évaluation démo vidéo » (règles de passage de main modifiées).
 - [ ] Démo CV : après merge, lancer le workflow « Évaluation démo vidéo » (10 passages) et reporter les taux dans `ROADMAP.md` ; si repas ou sport (Gemini) ne sont pas à 10/10, corriger le tour fautif ; répéter les gestes de la PR sur le téléphone avant de filmer.
 - [ ] Passer la branche par défaut du dépôt sur `main` (réglage GitHub, à faire par Alexis).
 - [ ] Lenteur au lancement : correctifs en prod depuis le 17/12 ; Alexis mesure sur le téléphone ; si c'est encore long, mesures précises (logs/métriques Cloud Run) puis Litestream ou réveil planifié sur créneaux courts (voir `ROADMAP.md`).
 - [ ] Notifications push au déblocage d'un trophée (l'annonce orale et le toast existent depuis la démo) ; rendre le système de trophées plus clair.
-- [ ] Fiabiliser la compréhension des commandes (vérifier d'abord où en est le mode NLU `agent`).
+- [ ] Fiabiliser la compréhension des commandes : Gemini annonce parfois une action non faite ou se trompe sur ses outils ; une question de rayon en attente capte une phrase sans rapport ; planning hebdo qui ne respecte pas un jour impossible.
+- [ ] Vérifier que les retours « Journal & feedback » s'enregistrent en prod (aucun lu le 17/12).
 - [ ] Refonte UX/UI mobile (navigation pénible), sans look « premium IA ».
 - [ ] Mettre à jour les actions GitHub (Node 20 déprécié).
 
 ## Historique des sessions
+### 2026-12-17 18:00 — Point sur le journal de prod, expert Claude et courses
+- Fait : lecture du journal de prod opérationnelle (`read_dev_journal.py`, ~20 s au réveil). Le niveau de réponse est dans `parameters.level` du journal. Courses : articles séparés aussi par « . » dicté et « ; » (« 1.5 kg » reste entier). Expert Claude : outils séances (chercher, lire, modifier, planifier, enregistrer) et carnet de recettes. Gemini : 6 appels au lieu de 4 (un échec sur limite d'appels passait à Claude). Description de `demander_expert` : idées de repas via `list_recipes` (sauf plat hors carnet demandé), information manquante demandée par Gemini, actions en plusieurs outils gardées. `llm_model` du journal = modèle de l'expert quand il répond.
+- Décisions (Alexis) : option A, outils sport et recettes à l'expert (~3 000 tokens de plus par appel, ~0,6 centime) ; ne pas casser la démo vidéo. Budget toujours exclu de l'expert.
+- Constat : 11 réponses de l'expert en prod depuis le 23/11 (~0,25 $), dont 8 passages de main que Gemini pouvait traiter.
+- Fichiers touchés : `app/core/intent_parser.py`, `app/core/agent/{factory,agent_service}.py`, `app/core/agent/tools/escalation_tools.py`, `app/handlers/agent_handler.py`, `README.md`, tests.
+- Suite : merge, gestes de la PR, évaluation démo.
 ### 2026-12-17 15:00 — Bouton retour d'Android
 - Fait : `back_button.js` : une entrée d'historique tant qu'un menu ou une feuille est ouvert ; le retour ferme le menu, sinon la feuille du dessus ; la croix, le glissé ou Échap retirent l'entrée (un seul retour depuis l'accueil quitte l'app). `sheets.js` signale les ouvertures/fermertures (`onLayersChange`). SW v65. Tests Node (faux historique) + E2E Chromium (`page.go_back()`), qui échouent sans le correctif.
 - Décisions : depuis l'accueil, le retour quitte toujours l'app (comportement Android habituel).
