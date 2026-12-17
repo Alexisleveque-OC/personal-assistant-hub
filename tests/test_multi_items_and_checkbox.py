@@ -34,6 +34,24 @@ def test_intent_parser_splits_with_rajoute_and_partitives():
     assert res.parameters["items"] == ["café", "thé", "chocolat"]
 
 
+def test_intent_parser_splits_on_period_inserted_by_dictation():
+    """La dictée insère des points : « saucisson. Rillette » donne deux articles."""
+    res = parser.parse("Ajoute banane, carotte, saucisson. Rillette, chips")
+    assert res.intent == IntentType.ADD_SHOPPING_ITEM
+    assert [item.lower() for item in res.parameters["items"]] == ["banane", "carotte", "saucisson", "rillette", "chips"]
+
+
+def test_intent_parser_splits_on_semicolon():
+    res = parser.parse("ajoute du pain; du beurre")
+    assert res.parameters["items"] == ["pain", "beurre"]
+
+
+def test_intent_parser_keeps_decimal_point_inside_item():
+    """Un point sans espace après (« 1.5 ») n'est pas un séparateur."""
+    res = parser.parse("ajoute 1.5 kg de farine")
+    assert res.parameters["items"] == ["1.5 kg de farine"]
+
+
 def test_intent_parser_single_item_backward_compatibility():
     """'ajoute du pain' extrait ['pain'] et conserve item='pain'."""
     res = parser.parse("ajoute du pain")
