@@ -227,6 +227,35 @@ class ConversationStore(SQLiteBase):
             )
             return [dict(row) for row in cursor.fetchall()]
 
+    def get_feedbacks(self, limit: int = 50, offset: int = 0) -> Dict[str, Any]:
+        """Liste paginée de tous les retours, du plus récent au plus ancien, chacun avec son échange."""
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT COUNT(*) FROM conversation_feedbacks")
+            total = cursor.fetchone()[0]
+            cursor.execute(
+                """
+                SELECT fb.id AS fb_id, fb.feedback_type AS fb_type, fb.user_note AS fb_note,
+                       fb.created_at AS fb_created_at, logs.*
+                FROM conversation_feedbacks AS fb
+                JOIN conversation_logs AS logs ON logs.id = fb.log_id
+                ORDER BY fb.id DESC
+                LIMIT ? OFFSET ?
+                """,
+                (limit, offset),
+            )
+            items = [
+                {
+                    "id": row["fb_id"],
+                    "feedback_type": row["fb_type"],
+                    "user_note": row["fb_note"],
+                    "created_at": row["fb_created_at"],
+                    "log": self._row_to_log_dict(row),
+                }
+                for row in cursor.fetchall()
+            ]
+            return {"total": total, "limit": limit, "offset": offset, "items": items}
+
     @staticmethod
     def _row_to_log_dict(row: sqlite3.Row) -> Dict[str, Any]:
         """Convertit un row SQLite en dictionnaire avec parsing du JSON de paramètres."""

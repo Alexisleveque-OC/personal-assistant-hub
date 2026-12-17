@@ -59,6 +59,7 @@ from app.core.models import (
     ConversationLogsListResponse,
     ConversationFeedbackCreate,
     ConversationFeedbackResponse,
+    ConversationFeedbacksListResponse,
 )
 
 
@@ -82,6 +83,17 @@ async def get_conversation_logs_endpoint(
         session_id=session_id,
         success=success,
     )
+
+
+@router.get(
+    "/api/v1/system/conversation-feedbacks",
+    response_model=ConversationFeedbacksListResponse,
+    dependencies=[Depends(verify_api_key)],
+    summary="Tous les retours laissés sur les échanges, avec l'échange concerné",
+)
+async def get_conversation_feedbacks_endpoint(limit: int = 50, offset: int = 0):
+    """Retours de la feuille « Journal & feedback », du plus récent au plus ancien."""
+    return get_database_manager().get_feedbacks(limit=limit, offset=offset)
 
 
 @router.get(

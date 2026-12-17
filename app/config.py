@@ -12,6 +12,9 @@ class Settings(BaseSettings):
 
     # Sécurité & Accès distant
     api_key: str = ""
+    # Clé de lecture des sessions de développement : journal, retours et notes « à dev » / bugs, rien d'autre
+    # (app/core/dev_read_access.py). Vide = désactivée.
+    dev_read_api_key: str = ""
 
     # Base de Données Locale SQLite (hub_data.db)
     sqlite_db_path: str = "hub_data.db"

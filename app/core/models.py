@@ -151,6 +151,23 @@ class ConversationFeedbackCreate(BaseModel):
     user_note: Optional[str] = None
 
 
+class ConversationFeedbackItem(BaseModel):
+    """Retour laissé sur un échange (feuille « Journal & feedback »), avec l'échange concerné."""
+    id: int
+    feedback_type: str
+    user_note: Optional[str] = None
+    created_at: Optional[str] = None
+    log: ConversationLogItem
+
+
+class ConversationFeedbacksListResponse(BaseModel):
+    """Réponse paginée des retours, du plus récent au plus ancien."""
+    total: int
+    limit: int
+    offset: int
+    items: list[ConversationFeedbackItem]
+
+
 class ConversationFeedbackResponse(BaseModel):
     """Confirmation de création d'un feedback."""
     success: bool
