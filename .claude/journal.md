@@ -21,7 +21,7 @@
 ## À faire
 - [ ] Démo CV : après merge, lancer le workflow « Évaluation démo vidéo » (10 passages) et reporter les taux dans `ROADMAP.md` ; si repas ou sport (Gemini) ne sont pas à 10/10, corriger le tour fautif ; répéter les gestes de la PR sur le téléphone avant de filmer.
 - [ ] Passer la branche par défaut du dépôt sur `main` (réglage GitHub, à faire par Alexis).
-- [ ] Lenteur au lancement : après merge de `fix/startup-latency`, mesurer sur le téléphone et lire la durée de restauration Litestream dans les logs Cloud Run ; décider `--cpu-boost` (quasi gratuit) et un réveil planifié sur créneaux courts (voir `ROADMAP.md`).
+- [ ] Lenteur au lancement : après merge de `fix/startup-latency` (avec `--cpu-boost`), Alexis mesure sur le téléphone ; si c'est encore long, mesures précises (logs/métriques Cloud Run) puis Litestream ou réveil planifié sur créneaux courts (voir `ROADMAP.md`).
 - [ ] Notifications push au déblocage d'un trophée (l'annonce orale et le toast existent depuis la démo) ; rendre le système de trophées plus clair.
 - [ ] Fiabiliser la compréhension des commandes (vérifier d'abord où en est le mode NLU `agent`).
 - [ ] Refonte UX/UI mobile (navigation pénible), sans look « premium IA ».
@@ -34,7 +34,8 @@
 - Décisions : en cas d'erreur serveur, l'accueil affiche « Indisponible » comme avant (le dernier état ne sert que pendant l'attente). `deploy.yml` et Cloud Run non modifiés : `--cpu-boost`, gen1, réveil planifié sur créneaux courts et min-instances proposés à Alexis avec leur coût.
 - Astuce session cloud : E2E Chromium en local avec `PLAYWRIGHT_BROWSERS_PATH` pointant sur des liens `chromium*-1255` → `/opt/pw-browsers/chromium*-1243`.
 - Fichiers touchés : `app/static/sw.js`, `app/static/js/{home_cache,when_idle,mic_capture}.js`, `app/static/js/views/home_view.js`, `app/core/expert/llm.py`, `ROADMAP.md`, tests.
-- Suite : Alexis merge, mesure l'ouverture sur le téléphone (gestes de la PR) et lit dans les logs Cloud Run la durée de restauration Litestream ; puis décision sur cpu-boost / réveil planifié.
+- 17/12 : `--cpu-boost` ajouté à `deploy.yml` dans la même PR (accord d'Alexis : pas de mesure séparée ; mesures précises seulement si c'est encore long). Test `tests/test_deploy_cloud_run.py`.
+- Suite : Alexis merge et mesure l'ouverture sur le téléphone (gestes de la PR).
 ### 2026-12-15 15:00 — Démo vidéo CV : mot d'éveil et fil ouvert depuis l'accueil
 - Fait : `sheetForQuery` (`ui_shell.js`) + événement `otis-query` envoyé par `sendInteraction`/`sendAudioInteraction` → la coquille ouvre la feuille Conversation si l'on est sur l'accueil ; rattrapage hors-ligne exclu ; SW v61. E2E navigateur ajouté ; E2E « Approfondir » adapté (réponse simulée, aucun appel Claude). Script vidéo (Claude Doc) : intro Otis fermé, « Otis » + bip pour la 1re phrase, puis appui micro.
 - Décisions : le fil s'ouvre dès l'envoi (on voit la question et l'attente), pour toute question posée depuis l'accueil.
