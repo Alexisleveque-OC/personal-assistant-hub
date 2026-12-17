@@ -83,7 +83,7 @@ facturation à la requête : 180 000 vCPU-s, 360 000 Gio-s et 2 M requêtes grat
 | B | Accueil affiché depuis le dernier état connu (localStorage), rafraîchi à la réponse du serveur | Bulles et dernières actions visibles tout de suite | 0 | faible | fait |
 | C | Mot d'éveil démarré après le premier affichage (fin du chargement + inactivité) | Moins de concurrence CPU/mémoire au lancement | 0 | faible | fait |
 | D | Import paresseux du SDK Anthropic | −0,8 s par démarrage à froid (−55 % d'import) | 0 | faible | fait |
-| E | `--cpu-boost` explicite (CPU doublé pendant le démarrage) | Import + restauration plus rapides, ordre de grandeur quelques secondes | ~0 (quelques secondes de vCPU par démarrage, dans le gratuit) | 1 ligne de `deploy.yml` | **à valider par Alexis** |
+| E | `--cpu-boost` explicite (CPU doublé pendant le démarrage) | Import + restauration plus rapides, ordre de grandeur quelques secondes | ~0 (quelques secondes de vCPU par démarrage, dans le gratuit) | 1 ligne de `deploy.yml` | fait (accord d'Alexis le 17/12) |
 | F | `--execution-environment gen1` | Google annonce des démarrages à froid plus rapides en gen1 (à vérifier : doc hors réseau ici) ; Litestream et SQLite doivent y être testés | 0 | 1 ligne, risque de compatibilité | à valider |
 | G | Restauration Litestream plus courte (snapshots plus fréquents : `snapshot-interval`, rétention du WAL) | Proportionnel à la taille de la base et du WAL rejoué | 0 | moyenne (config Litestream) | à mesurer d'abord dans les logs |
 | H | Réveil planifié (Cloud Scheduler ping `/health`) sur des créneaux courts (ex. 7h-8h30, 18h-20h ≈ 3,5 h/j) | Plus de démarrage à froid aux heures d'usage | ≈ 0 à 3 $/mois : 378 000 vCPU-s/mois s'ajoutent à l'usage actuel, gratuit seulement si le total reste < 240 000 | faible (hors dépôt) | à valider ; usage actuel à lire dans la facturation |
@@ -92,8 +92,9 @@ facturation à la requête : 180 000 vCPU-s, 360 000 Gio-s et 2 M requêtes grat
 | I' | `--min-instances 1` + facturation à la requête (retirer `--no-cpu-throttling`) | Idem | ≈ 10 $/mois au tarif « repos » | moyenne | déconseillé : Litestream ne répliquerait plus entre les requêtes (risque de perte de données) |
 
 Recommandation : A + B + C + D (gratuits, faits dans cette branche) règlent le ressenti : l'app s'ouvre et le micro
-répond tout de suite, la question part dès que le serveur est réveillé, et la file hors-ligne existe déjà. Ensuite,
-mesurer en prod la part Cloud Run/Litestream, puis décider E (quasi gratuit) et éventuellement H sur créneaux courts.
+répond tout de suite, la question part dès que le serveur est réveillé, et la file hors-ligne existe déjà. E ajouté
+le 17/12 avec l'accord d'Alexis ; si le réveil reste long, mesurer précisément la part Cloud Run/Litestream, puis
+décider G ou H sur créneaux courts.
 
 ## 3. Résultats après correctifs (mêmes bancs)
 
@@ -118,4 +119,5 @@ correctifs E à I), le banc ne reproduit ni le téléphone ni le réseau mobile.
 - [x] 4. C : mot d'éveil démarré après le chargement et un moment d'inactivité (`when_idle.js`) ; tests.
 - [x] 5. D : import paresseux d'`anthropic` ; test « l'import de l'app ne charge pas `anthropic` ».
 - [x] 6. E2E Chromium (`tests/test_e2e_cold_start.py`) : serveur endormi 10 s, accueil utilisable et rempli en < 3 s, question affichée tout de suite puis répondue au réveil. Échoue avec le service worker de `main`.
-- [ ] 7. Mesure en prod avant/après (gestes dans la PR), puis décision d'Alexis sur E à I.
+- [x] 7. E : `--cpu-boost` dans `deploy.yml` (accord d'Alexis, 17/12) ; test `tests/test_deploy_cloud_run.py`.
+- [ ] 8. Mesure en prod sur le téléphone (gestes dans la PR) ; si le réveil reste long, mesures précises puis décision sur F à I.

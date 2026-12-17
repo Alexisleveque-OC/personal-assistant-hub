@@ -120,6 +120,7 @@ jobs:
             --port 8000 \
             --execution-environment gen2 \
             --no-cpu-throttling \
+            --cpu-boost \
             --max-instances 1 \
             --quiet \
             --set-env-vars "$ENV_VARS"
