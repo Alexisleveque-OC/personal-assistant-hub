@@ -30,6 +30,11 @@
 - [ ] Mettre à jour les actions GitHub (Node 20 déprécié).
 
 ## Historique des sessions
+### 2026-12-17 15:00 — Bouton retour d'Android
+- Fait : `back_button.js` : une entrée d'historique tant qu'un menu ou une feuille est ouvert ; le retour ferme le menu, sinon la feuille du dessus ; la croix, le glissé ou Échap retirent l'entrée (un seul retour depuis l'accueil quitte l'app). `sheets.js` signale les ouvertures/fermertures (`onLayersChange`). SW v65. Tests Node (faux historique) + E2E Chromium (`page.go_back()`), qui échouent sans le correctif.
+- Décisions : depuis l'accueil, le retour quitte toujours l'app (comportement Android habituel).
+- Fichiers touchés : `app/static/js/{back_button,sheets,app_shell}.js`, `app/static/sw.js`, tests.
+- Suite : visible seulement quand le trafic Cloud Run sera revenu sur la dernière révision (voir À faire).
 ### 2026-12-17 10:00 — Accès en lecture au journal de prod pour les sessions de dev
 - Fait : clé `DEV_READ_API_KEY` en lecture seule (`app/core/dev_read_access.py`, `verify_api_key`) : journal des conversations, détail d'un échange, nouvelle liste des retours (`GET /api/v1/system/conversation-feedbacks`), notes `dev_idea` et `bug_report` ; tout le reste → 403. Secret transmis par `deploy.yml` s'il existe. `scripts/read_dev_journal.py` : rapport Markdown (retours, notes à dev, bugs, conversations, `--failures-only`). Règle ajoutée à `CLAUDE.md`.
 - Décisions (Alexis) : lecture des conversations, des retours et des notes à dev depuis les sessions plutôt qu'une restauration Litestream (clé du compte de service trop large). (Agent) notes personnelles (`thought`, `preference`, `task`) hors périmètre ; contenu jamais recopié dans le dépôt.
