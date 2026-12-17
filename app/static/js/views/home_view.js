@@ -16,6 +16,7 @@ import {
 } from "../home_model.js";
 import { showToastError, showToastSuccess } from "../toast.js";
 import { openRows } from "../tasks_model.js";
+import { readHomeCache, writeHomeCache } from "../home_cache.js";
 
 let loading = null; // un seul chargement à la fois (ouverture, retour à l'accueil, réponse d'Otis)
 
@@ -94,10 +95,35 @@ async function undoAction(action, button) {
   }
 }
 
+// Chaque bloc : affichage à partir des données (du serveur ou du dernier état connu, home_cache.js).
+const BLOCKS = {
+  activity: (data) => renderActivity(data.items || []),
+  shopping: (data) => {
+    const summary = shoppingSummary(data, getStoredCheckedItems());
+    renderBubble("courses", summary);
+    setDrawerCount("courses", summary.count);
+  },
+  meals: (data) => renderBubble("repas", tonightMeal(data.week_plan)),
+  sport: (data) => renderBubble("sport", sportOfTheDay(data)),
+  tasks: (data) => {
+    const taches = openRows(data.taches); // une tâche parente de sous-tâches est un titre de groupe, pas une tâche
+    renderBubble("taches", nextTask(taches), taches.some((t) => t.echeance));
+    setDrawerCount("taches", taches.length);
+  },
+  notes: (stats) => {
+    setDrawerCount("second_cerveau", Object.values(stats || {}).reduce((sum, n) => sum + (Number(n) || 0), 0));
+  },
+};
+
+async function loadBlock(key, fetcher) {
+  const data = await fetcher();
+  BLOCKS[key](data);
+  writeHomeCache(key, data);
+}
+
 async function loadActivity() {
   try {
-    const data = await fetchRecentActions(getActiveSessionId());
-    renderActivity(data.items || []);
+    await loadBlock("activity", () => fetchRecentActions(getActiveSessionId()));
   } catch (err) {
     console.warn("[Accueil] Dernières actions indisponibles :", err);
     renderActivity([]);
@@ -108,9 +134,7 @@ async function loadActivity() {
 
 async function loadShopping() {
   try {
-    const summary = shoppingSummary(await fetchShoppingData(), getStoredCheckedItems());
-    renderBubble("courses", summary);
-    setDrawerCount("courses", summary.count);
+    await loadBlock("shopping", fetchShoppingData);
   } catch (err) {
     renderBubbleError("courses", err);
   }
@@ -118,8 +142,7 @@ async function loadShopping() {
 
 async function loadMeals() {
   try {
-    const data = await fetchWeekMeals();
-    renderBubble("repas", tonightMeal(data.week_plan));
+    await loadBlock("meals", fetchWeekMeals);
   } catch (err) {
     renderBubbleError("repas", err);
   }
@@ -127,7 +150,7 @@ async function loadMeals() {
 
 async function loadSport() {
   try {
-    renderBubble("sport", sportOfTheDay(await fetchSportTodayData()));
+    await loadBlock("sport", fetchSportTodayData);
   } catch (err) {
     renderBubbleError("sport", err);
   }
@@ -135,11 +158,7 @@ async function loadSport() {
 
 async function loadTasksBubble() {
   try {
-    const data = await fetchTasks();
-    const taches = openRows(data.taches); // une tâche parente de sous-tâches est un titre de groupe, pas une tâche
-    const next = nextTask(taches);
-    renderBubble("taches", next, taches.some((t) => t.echeance));
-    setDrawerCount("taches", taches.length);
+    await loadBlock("tasks", fetchTasks);
   } catch (err) {
     renderBubbleError("taches", err);
   }
@@ -147,11 +166,23 @@ async function loadTasksBubble() {
 
 async function loadNotesCount() {
   try {
-    const stats = await fetchSecondBrainStats();
-    setDrawerCount("second_cerveau", Object.values(stats || {}).reduce((sum, n) => sum + (Number(n) || 0), 0));
+    await loadBlock("notes", fetchSecondBrainStats);
   } catch (err) {
     console.warn("[Accueil] Nombre de notes actives indisponible :", err);
   }
+}
+
+// Ouverture de l'app : dernier état connu tout de suite (serveur peut-être endormi), sans attendre le réseau.
+function renderHomeFromCache() {
+  Object.entries(BLOCKS).forEach(([key, render]) => {
+    const data = readHomeCache(key);
+    if (data === null) return;
+    try {
+      render(data);
+    } catch (err) {
+      console.warn(`[Accueil] Dernier état « ${key} » non affichable, en attente du serveur :`, err);
+    }
+  });
 }
 
 export function loadHome() {
@@ -162,5 +193,6 @@ export function loadHome() {
 }
 
 export function initHomeView() {
+  renderHomeFromCache();
   loadHome();
 }

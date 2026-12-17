@@ -288,5 +288,5 @@ def test_service_worker_bypasses_the_http_cache_when_it_fetches_assets():
     sw = client.get("/sw.js").text
 
     assert 'new Request(url, { cache: "reload" })' in sw  # précache à l'installation
-    assert sw.count('fetch(event.request, { cache: "no-cache" })') == 2  # JS réseau d'abord + autres assets
+    assert sw.count('fetch(event.request, { cache: "no-cache" })') == 1  # revalidation de la coquille (JS compris)
     assert "status: 503" in sw  # panne réseau de l'API : jamais masquée sous un 200

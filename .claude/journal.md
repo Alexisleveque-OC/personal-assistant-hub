@@ -14,20 +14,28 @@
 - Attention : la branche par défaut du dépôt GitHub est `feat/meals-shopping-connector` (ancienne) au lieu de `main`.
 - Démo vidéo CV (branche `feat/demo-cv-scenarios`, PR #4) : scénarios v2/v3 = repas (soir vide → Gemini propose un plat fromager du carnet → « ok pour une tartiflette » → ingrédients → « ajoute le reste »), sport (séance préparée puis validée par Gemini, trophée « Star du Tournage » annoncé) et entretien d'embauche avec réplique ; v1 gardée en non-régression. Script + workflow manuel d'évaluation contre le vrai Gemini. Otis annonce désormais les trophées débloqués (voix + toast). Une question posée depuis l'accueil ouvre le fil de conversation (SW v61). Voir `ROADMAP.md`.
 - Problèmes signalés par Alexis (14/12, à revérifier sur le code actuel) :
-  - Otis met près d'une minute à se lancer (soupçons : module de traitement vocal chargé au démarrage, gros volume de données, démarrage à froid Cloud Run).
+  - Otis met près d'une minute à se lancer : cause mesurée le 16/12 (PWA inerte pendant le démarrage à froid Cloud Run), correctifs gratuits en PR `fix/startup-latency`.
   - Compréhension du langage naturel encore peu fiable (ex : plusieurs articles de courses dans une phrase).
 - Actions GitHub sur Node 20 (déprécié) : à mettre à jour.
 
 ## À faire
 - [ ] Démo CV : après merge, lancer le workflow « Évaluation démo vidéo » (10 passages) et reporter les taux dans `ROADMAP.md` ; si repas ou sport (Gemini) ne sont pas à 10/10, corriger le tour fautif ; répéter les gestes de la PR sur le téléphone avant de filmer.
 - [ ] Passer la branche par défaut du dépôt sur `main` (réglage GitHub, à faire par Alexis).
-- [ ] Lenteur au lancement : mesurer la cause avant de corriger (pistes : UI depuis le cache, démarrage serveur allégé, réveil planifié en journée, en restant gratuit).
+- [ ] Lenteur au lancement : après merge de `fix/startup-latency` (avec `--cpu-boost`), Alexis mesure sur le téléphone ; si c'est encore long, mesures précises (logs/métriques Cloud Run) puis Litestream ou réveil planifié sur créneaux courts (voir `ROADMAP.md`).
 - [ ] Notifications push au déblocage d'un trophée (l'annonce orale et le toast existent depuis la démo) ; rendre le système de trophées plus clair.
 - [ ] Fiabiliser la compréhension des commandes (vérifier d'abord où en est le mode NLU `agent`).
 - [ ] Refonte UX/UI mobile (navigation pénible), sans look « premium IA ».
 - [ ] Mettre à jour les actions GitHub (Node 20 déprécié).
 
 ## Historique des sessions
+### 2026-12-16 07:00 — Lenteur au lancement : mesurer puis corriger (gratuit)
+- Mesures (détail et coûts dans `ROADMAP.md`) : serveur prêt en ~1,5 s en local (dont 0,8 s pour le SDK `anthropic`) ; dans la PWA, le JS était servi « réseau d'abord » par le service worker, donc l'app restait inerte pendant tout le démarrage à froid (15 s simulées → JS à 15,3 s). Chaque démarrage à froid Cloud Run restaure aussi la base par Litestream avant d'ouvrir le port (durée à lire dans les logs prod).
+- Fait : coquille PWA (JS compris) servie depuis le cache avec `ignoreSearch` + `ignoreVary` (le `Vary: Origin` du CORS empêchait de retrouver les modules précachés) ; accueil affiché depuis le dernier état connu (`home_cache.js`) ; mot d'éveil Vosk lancé après le chargement (`when_idle.js`) ; import paresseux d'`anthropic`. SW v64. Résultat au banc : app utilisable et accueil rempli en 0,2-0,3 s pendant un réveil de 15 s. E2E `tests/test_e2e_cold_start.py` (serveur endormi 10 s).
+- Décisions : en cas d'erreur serveur, l'accueil affiche « Indisponible » comme avant (le dernier état ne sert que pendant l'attente). `deploy.yml` et Cloud Run non modifiés : `--cpu-boost`, gen1, réveil planifié sur créneaux courts et min-instances proposés à Alexis avec leur coût.
+- Astuce session cloud : E2E Chromium en local avec `PLAYWRIGHT_BROWSERS_PATH` pointant sur des liens `chromium*-1255` → `/opt/pw-browsers/chromium*-1243`.
+- Fichiers touchés : `app/static/sw.js`, `app/static/js/{home_cache,when_idle,mic_capture}.js`, `app/static/js/views/home_view.js`, `app/core/expert/llm.py`, `ROADMAP.md`, tests.
+- 17/12 : `--cpu-boost` ajouté à `deploy.yml` dans la même PR (accord d'Alexis : pas de mesure séparée ; mesures précises seulement si c'est encore long). Test `tests/test_deploy_cloud_run.py`.
+- Suite : Alexis merge et mesure l'ouverture sur le téléphone (gestes de la PR).
 ### 2026-12-15 15:00 — Démo vidéo CV : mot d'éveil et fil ouvert depuis l'accueil
 - Fait : `sheetForQuery` (`ui_shell.js`) + événement `otis-query` envoyé par `sendInteraction`/`sendAudioInteraction` → la coquille ouvre la feuille Conversation si l'on est sur l'accueil ; rattrapage hors-ligne exclu ; SW v61. E2E navigateur ajouté ; E2E « Approfondir » adapté (réponse simulée, aucun appel Claude). Script vidéo (Claude Doc) : intro Otis fermé, « Otis » + bip pour la 1re phrase, puis appui micro.
 - Décisions : le fil s'ouvre dès l'envoi (on voit la question et l'attente), pour toute question posée depuis l'accueil.
