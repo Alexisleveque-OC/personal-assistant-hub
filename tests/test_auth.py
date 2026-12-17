@@ -71,3 +71,13 @@ def test_api_v1_permissive_when_api_key_not_configured(monkeypatch):
     )
     assert response.status_code == 200
     assert response.json()["success"] is True
+
+
+def test_llm_stats_and_cache_warmup_require_the_api_key(monkeypatch):
+    """Revue du 17/12 : ces deux routes étaient ouvertes sans clé (warmup : lectures Google Sheets à volonté)."""
+    monkeypatch.setattr(settings, "api_key", "super-secret-key-123")
+    assert client.get("/api/v1/llm/stats").status_code == 401
+    assert client.post("/api/v1/cache/warmup").status_code == 401
+    headers = {"X-API-Key": "super-secret-key-123"}
+    assert client.get("/api/v1/llm/stats", headers=headers).status_code == 200
+    assert client.post("/api/v1/cache/warmup", headers=headers).status_code == 200

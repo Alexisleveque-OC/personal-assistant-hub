@@ -23,3 +23,10 @@ def test_cold_starts_get_the_startup_cpu_boost():
 
 def test_cpu_stays_allocated_for_litestream_replication():
     assert "--no-cpu-throttling" in _gcloud_run_deploy_flags()
+
+
+def test_dev_read_key_secret_reaches_cloud_run_only_when_configured():
+    """Clé de lecture développeur (accord d'Alexis le 17/12) : secret GitHub `DEV_READ_API_KEY`, facultatif."""
+    source = DEPLOY.read_text(encoding="utf-8")
+    assert "DEV_READ_API_KEY: ${{ secrets.DEV_READ_API_KEY }}" in source
+    assert 'if [ -n "$DEV_READ_API_KEY" ]; then\n            ENV_VARS="${ENV_VARS},DEV_READ_API_KEY=${DEV_READ_API_KEY}"' in source

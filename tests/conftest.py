@@ -89,6 +89,7 @@ def isolate_test_environment(request, monkeypatch):
        - Isole l'ID du tableur.
     """
     monkeypatch.setattr(settings, "api_key", "")
+    monkeypatch.setattr(settings, "dev_read_api_key", "")
 
     # Si le test est explicitement marqué live_sheets, on le laisse accéder à son environnement configuré
     if "live_sheets" in request.keywords:
