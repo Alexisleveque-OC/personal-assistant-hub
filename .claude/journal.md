@@ -8,7 +8,7 @@
 - Points d'attention : dépôt public (aucun ID de Sheet ni secret) ; les tests ne doivent jamais toucher les vrais Sheets.
 
 ## État actuel
-- `main` = prod (dernier merge le 17/12 : PR #5, lancement rapide pendant le réveil du serveur + `--cpu-boost`). 1741 tests verts, 65 ignorés (branche démo : 1886 verts, 67 ignorés) (clés réelles absentes ; E2E Chromium ignorés hors CI).
+- `main` = dernier merge le 17/12 (PR #5, lancement rapide + `--cpu-boost`). **Attention : depuis le 15/12, chaque déploiement finit par « revision … is serving 0 percent of traffic »** (logs GitHub Actions) ; le dernier à 100 % date du 26/11 (révision 00087). Hypothèse : trafic épinglé sur une révision dans Cloud Run, donc la prod tournerait encore le code du 26/11 (ni démo CV, ni PR #5). À vérifier par Alexis dans la console. 1741 tests verts, 65 ignorés (branche démo : 1886 verts, 67 ignorés) (clés réelles absentes ; E2E Chromium ignorés hors CI).
 - Base SQLite de prod répliquée par Litestream ; NLU commutable `legacy|agent` (variable GitHub `NLU_MODE`).
 - Dev depuis le téléphone en place (PR #2) : sessions cloud, règles agent autonomes, journal versionné.
 - Attention : la branche par défaut du dépôt GitHub est `feat/meals-shopping-connector` (ancienne) au lieu de `main`.
@@ -19,6 +19,7 @@
 - Actions GitHub sur Node 20 (déprécié) : à mettre à jour.
 
 ## À faire
+- [ ] **Cloud Run : vérifier quelle révision reçoit le trafic** (onglet Révisions) et le renvoyer vers la dernière (« Gérer le trafic » → 100 % sur la plus récente, ou `gcloud run services update-traffic personal-assistant-hub --to-latest`) ; ensuite seulement, mesurer le lancement. Proposé à Alexis : une étape dans `deploy.yml` qui envoie le trafic à la dernière révision (ou échoue si elle reste à 0 %), pas encore faite.
 - [ ] Lecture du journal de prod (PR `feat/dev-read-key`) : Alexis crée le secret `DEV_READ_API_KEY` et merge ; puis clé demandée par le formulaire sécurisé en début de session.
 - [ ] Démo CV : après merge, lancer le workflow « Évaluation démo vidéo » (10 passages) et reporter les taux dans `ROADMAP.md` ; si repas ou sport (Gemini) ne sont pas à 10/10, corriger le tour fautif ; répéter les gestes de la PR sur le téléphone avant de filmer.
 - [ ] Passer la branche par défaut du dépôt sur `main` (réglage GitHub, à faire par Alexis).
@@ -33,6 +34,7 @@
 - Fait : clé `DEV_READ_API_KEY` en lecture seule (`app/core/dev_read_access.py`, `verify_api_key`) : journal des conversations, détail d'un échange, nouvelle liste des retours (`GET /api/v1/system/conversation-feedbacks`), notes `dev_idea` et `bug_report` ; tout le reste → 403. Secret transmis par `deploy.yml` s'il existe. `scripts/read_dev_journal.py` : rapport Markdown (retours, notes à dev, bugs, conversations, `--failures-only`). Règle ajoutée à `CLAUDE.md`.
 - Décisions (Alexis) : lecture des conversations, des retours et des notes à dev depuis les sessions plutôt qu'une restauration Litestream (clé du compte de service trop large). (Agent) notes personnelles (`thought`, `preference`, `task`) hors périmètre ; contenu jamais recopié dans le dépôt.
 - Fichiers touchés : `app/core/{security,dev_read_access,models}.py`, `app/core/database/conversation.py`, `app/routers/system.py`, `app/config.py`, `.github/workflows/deploy.yml`, `.env.example`, `scripts/read_dev_journal.py`, `CLAUDE.md`, tests.
+- 17/12 (suite) : `llm/stats` et `cache/warmup` exigent la clé API (ouvertes jusque-là). Découvert : déploiements à 0 % du trafic depuis le 15/12 (voir État actuel).
 - Suite : Alexis crée le secret GitHub `DEV_READ_API_KEY` et merge ; à la session suivante, l'agent demande la clé par le formulaire sécurisé (hôte du service Cloud Run, en-tête `X-API-Key`) et l'adresse du service.
 ### 2026-12-16 07:00 — Lenteur au lancement : mesurer puis corriger (gratuit)
 - Mesures (détail et coûts dans `ROADMAP.md`) : serveur prêt en ~1,5 s en local (dont 0,8 s pour le SDK `anthropic`) ; dans la PWA, le JS était servi « réseau d'abord » par le service worker, donc l'app restait inerte pendant tout le démarrage à froid (15 s simulées → JS à 15,3 s). Chaque démarrage à froid Cloud Run restaure aussi la base par Litestream avant d'ouvrir le port (durée à lire dans les logs prod).
