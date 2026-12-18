@@ -12,7 +12,7 @@ from app.core.dependencies import set_sport_connector
 from app.core.expert.errors import ExpertUnavailableError
 from app.core.session_manager import get_session_manager
 from app.main import app
-from tests.agent_fakes import ScriptedLLM, call_turn, text_turn
+from tests.agent_fakes import ScriptedLLM, text_turn
 from tests.test_expert_service import ScriptedExpertLLM, text_turn as expert_text
 
 
