@@ -75,14 +75,13 @@ async def test_escalation_hands_the_question_and_history_to_the_expert_without_a
     AgentResponseError("Réponse vide de Gemini (finishReason=STOP)."),
     AgentUnavailableError("Aucun modèle Gemini disponible."),
 ])
-async def test_gemini_failure_without_change_is_handed_to_the_expert(db, failure):
-    claude = ScriptedExpertLLM([expert_text("Voici la réponse.")])
+async def test_gemini_failure_is_not_handed_to_the_expert(db, failure):
+    """Décision du 18/12/2026 : l'expert payant n'est appelé que sur « approfondis », jamais après un échec."""
+    claude = ScriptedExpertLLM([])
 
-    reply = await _cascade(db, ScriptedLLM([failure]), claude).run("Une question difficile")
-
-    assert (reply.level, reply.text) == ("expert", "Voici la réponse.")
-    assert reply.escalation_reason == f"echec_gemini:{type(failure).__name__}"
-    assert len(reply.llm_calls) == 1  # l'appel Gemini raté reste journalisé
+    with pytest.raises(type(failure)):
+        await _cascade(db, ScriptedLLM([failure]), claude).run("Une question difficile")
+    assert claude.requests == []
 
 
 @pytest.mark.asyncio

@@ -138,7 +138,7 @@ async def handle_agent_turn(
             }
         return AgentTurnOutcome(
             parsed=ParsedIntent(intent=IntentType.AGENT, confidence=0.0, parameters={"error": str(exc)}, raw_query=query),
-            spoken=_failure_message(exc),
+            spoken=_failure_message(exc, expert_available=bool(service and service.expert)),
             data=data,
             llm_model=getattr(service.llm, "last_model", None) if service else None,
         )
@@ -244,7 +244,8 @@ def _response_data(executions: List[ToolExecution], batch_id: Optional[int] = No
     return data
 
 
-def _failure_message(exc: AgentError) -> str:
+def _failure_message(exc: AgentError, expert_available: bool = False) -> str:
+    """`expert_available` : Gemini a échoué et l'expert peut prendre le relais, mais seulement si on le lui demande."""
     if isinstance(exc, ExpertError):
         message = "L'expert Claude est indisponible pour le moment." if isinstance(exc, ExpertUnavailableError) else (
             "L'expert Claude n'a pas réussi à répondre."
@@ -255,6 +256,8 @@ def _failure_message(exc: AgentError) -> str:
         message = "Je n'ai pas réussi à traiter ta demande jusqu'au bout."
     mutations = [e for e in exc.executions if e.undos]
     if not mutations:
+        if expert_available and not isinstance(exc, ExpertError):
+            return f"{message} Je n'ai rien modifié. Réessaie dans un instant, ou dis « approfondis » pour demander à l'expert."
         return f"{message} Je n'ai rien modifié, réessaie dans un instant."
     count = sum(len(e.undos) for e in mutations)
     plural = "s" if count > 1 else ""

@@ -22,7 +22,6 @@ from app.core.agent.tools.note_tools import note_tool_definitions
 from app.core.agent.tools.sport_planning import WeeklyPlanningTool, weekly_planning_tool_definitions
 from app.core.agent.tools.sport_registry import sport_tool_definitions
 from app.core.agent.tools.sport_tools import SportTools
-from app.core.agent.tools.escalation_tools import escalation_tool_definitions
 from app.core.agent.tools.undo_tools import undo_tool_definitions
 from app.core.agent.undo import UndoJournal, UndoService, last_budget_entry
 from app.core.database import get_database_manager
@@ -48,7 +47,7 @@ logger = logging.getLogger(__name__)
 # Outils laissés à l'expert Claude : les suites utiles d'un conseil. Les déclarations d'outils pèsent ~78 % des tokens
 # d'entrée (payants) ; le budget reste à Gemini (décision utilisateur du 23/11/2026). Séances et carnet de recettes
 # ajoutés le 17/12/2026 (accord d'Alexis, ~3 000 tokens de plus par appel) : l'expert proposait de modifier une
-# séance ou des plats du carnet sans pouvoir le faire.
+# séance ou des plats du carnet sans pouvoir le faire. L'expert n'intervient que sur « approfondis ».
 EXPERT_TOOL_NAMES = frozenset({
     "add_task", "get_tasks", "get_agenda", "add_shopping_items", "save_note",
     "find_sport_sessions", "get_sport_session", "update_sport_session", "plan_sport_session", "log_sport_session",
@@ -149,7 +148,8 @@ def build_cascade_service(
     if expert_disabled:
         logger.warning(f"Expert Claude non proposé : {expert_disabled}.")
         expert_llm = None
-    agent_tools = domain_tools + (escalation_tool_definitions() if expert_llm else [])
+    # Gemini ne passe jamais la main de lui-même : l'expert ne répond qu'à « approfondis » (décision du 18/12/2026).
+    agent_tools = domain_tools
     agent = AgentService(llm=get_agent_llm(), registry=ToolRegistry(agent_tools), sport_tools=sport_tools)
     expert_tools = [tool for tool in domain_tools if tool.name in EXPERT_TOOL_NAMES]
     expert = ExpertService(llm=expert_llm, registry=ToolRegistry(expert_tools)) if expert_llm else None

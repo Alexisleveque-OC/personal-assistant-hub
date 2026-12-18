@@ -127,14 +127,16 @@ def install_world(today: date, eggs_in_catalog: str = "Œufs", dinner_tonight: s
 
 
 def seed_sport_history(db, today: date) -> None:
-    """Carnet de démo : 40 séances réalisées sur 80 jours, dont une rapide (trophées « de base » déjà débloqués),
-    pour que valider la séance du soir ne débloque que le trophée de la démo."""
+    """Carnet de démo : 40 séances réalisées sur 84 jours, plus une rapide (trophées « de base » déjà débloqués),
+    pour que valider la séance du soir ne débloque que le trophée de la démo. Deux séances consécutives manquent
+    (j-40 et j-42) : la série de semaines à 3 séances est coupée quel que soit le jour de la démo, sinon « Les
+    12 Travaux » se débloquait certains jours de la semaine."""
     db_path = Path(db.db_path).resolve()
     if Path(tempfile.gettempdir()).resolve() not in db_path.parents:
         raise RuntimeError(f"Carnet sportif de démo refusé hors du dossier temporaire : {db_path}")
     for row in db.get_sport_sessions():
         db.delete_sport_session(row["id"])
-    for i in range(1, 41):
+    for i in (n for n in range(1, 43) if n not in (20, 21)):
         day = today - timedelta(days=2 * i)
         db.add_sport_session({
             "date": day.isoformat(), "statut": "Réalisé", "type_seance": "Fractionné" if i % 3 == 0 else "EF",

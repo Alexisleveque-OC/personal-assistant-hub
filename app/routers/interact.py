@@ -27,6 +27,7 @@ from app.core.dependencies import (
 from app.core.session_manager import get_session_manager
 from app.core.agent.tools.meals_models import ShoppingAddedUndo
 from app.core.agent.undo import UndoJournal
+from app.core.expert.deepen import is_deepen_request
 from app.core.trophy_watch import TrophyWatch, trophy_announcement
 from app.handlers.meals_handler import handle_meals_intent
 from app.handlers.sport_handler import handle_sport_intent
@@ -139,7 +140,10 @@ async def interact(
     # Réponse à une question de l'expert Claude : renvoyée directement à l'expert seulement dans les 10 minutes
     expert_asked_at = session_ctx.pop("expert_awaiting_reply", None)
     expert_follow_up = bool(expert_asked_at) and time.time() - float(expert_asked_at) <= EXPERT_FOLLOW_UP_SECONDS
-    expert_detailed = bool(session_ctx.pop("expert_detailed", False))  # lien « Approfondir » de la PWA
+    # Expert Claude seulement à la demande : lien « Approfondir » de la PWA ou phrase « approfondis » (mode agent)
+    expert_detailed = bool(session_ctx.pop("expert_detailed", False)) or (
+        settings.nlu_mode == "agent" and is_deepen_request(normalized_query)
+    )
     if rayon_reply is not None and (rayon_reply.consumed or is_idle_reply(parsed, normalized_query)):
         parsed, handled = rayon_reply.parsed, (rayon_reply.spoken, rayon_reply.data)
         rayon_reply = None
