@@ -14,7 +14,7 @@ from app.core.dependencies import set_sport_connector
 from app.core.expert.llm import ExpertUsage
 from app.core.expert.pricing import usage_cost_usd
 from app.main import app
-from tests.agent_fakes import ScriptedLLM, call_turn, text_turn
+from tests.agent_fakes import ScriptedLLM, text_turn
 from tests.test_expert_service import ScriptedExpertLLM, text_turn as expert_text
 
 
@@ -61,15 +61,14 @@ def _ask(query: str) -> dict:
     return resp.json()
 
 
-def _escalate():
-    return call_turn({"name": ESCALATION_TOOL_NAME, "args": {"question": "Porte de frigo"}})
+DEEPEN = "Approfondis : comment changer la porte de mon frigo ?"  # seule entrée vers l'expert (18/12/2026)
 
 
 def test_expert_turn_records_its_cost_and_logs_it(agent_db):
-    set_agent_llm(ScriptedLLM([_escalate()]))
+    set_agent_llm(ScriptedLLM([]))
     set_expert_llm(ScriptedExpertLLM([expert_text("Réponse.")]))  # 100 tokens entrée, 20 sortie
 
-    body = _ask("Comment changer la porte de mon frigo ?")
+    body = _ask(DEEPEN)
 
     expected = (100 * 2 + 20 * 10) / 1_000_000
     assert body["data"]["expert"]["cost_usd"] == pytest.approx(expected)
@@ -109,10 +108,10 @@ def test_usage_endpoint_reports_the_month_against_the_budget(isolate_sqlite_data
 
 
 def test_expert_failure_still_records_the_billed_calls(agent_db):
-    set_agent_llm(ScriptedLLM([_escalate()]))
+    set_agent_llm(ScriptedLLM([]))
     set_expert_llm(ScriptedExpertLLM([expert_text("   ")]))  # réponse vide : facturée puis rejetée
 
-    body = _ask("Comment changer la porte de mon frigo ?")
+    body = _ask(DEEPEN)
 
     assert "vide" in body["data"]["error"]
     assert body["data"]["expert"]["usages"][0]["output_tokens"] == 20

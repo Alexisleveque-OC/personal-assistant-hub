@@ -530,8 +530,9 @@ class IntentParser:
             raw_payload = target_match.group(1).strip()
             raw_payload = re.sub(r"[?!.;:]+$", "", raw_payload).strip()
 
-            # Découpage intelligent par virgule, 'et', 'ainsi que'
-            tokens = re.split(r",|\s+et\s+|\s+ainsi\s+que\s+", raw_payload, flags=re.IGNORECASE)
+            # Découpage par virgule, point-virgule, point suivi d'un espace (inséré par la dictée,
+            # « 1.5 kg » reste entier), 'et', 'ainsi que'
+            tokens = re.split(r",|;|\.\s+|\s+et\s+|\s+ainsi\s+que\s+", raw_payload, flags=re.IGNORECASE)
             items = []
             for tok in tokens:
                 cleaned_tok = re.sub(

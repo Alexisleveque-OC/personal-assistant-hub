@@ -4,6 +4,7 @@ scripté qui joue ce qu'on attend de lui.
 Couvre tout sauf le choix des outils par Gemini (mesuré par l'évaluation réelle) : vrais outils, classeur en mémoire,
 base SQLite temporaire, carnet de démo, enchaînement avec les tours sans LLM, trophée, annulation entre deux prises.
 """
+from datetime import date, timedelta
 from unittest.mock import patch
 
 import pytest
@@ -142,3 +143,21 @@ def test_meal_take_is_reset_by_two_undos(world):
     assert waiting_rows(world.sheet) == world.waiting_before
     assert TARTIFLETTE not in str(world.meals_before)
     assert planned_meals(world.sheet) == world.meals_before
+
+
+@pytest.mark.parametrize("offset", range(7))
+def test_demo_sport_history_never_completes_12_weeks_whatever_the_weekday(isolate_sqlite_database, offset):
+    """La séance du soir ne doit jamais débloquer « Les 12 Travaux » (12 semaines d'affilée à 3 séances) en plus du
+    trophée de la démo : le 18/12/2026 (vendredi), le carnet tous les 2 jours y suffisait."""
+    from types import SimpleNamespace
+
+    from app.core.sport_fun_badges import _best_week_streak
+    from tests.demo_scenarios import seed_sport_history
+
+    today = date(2026, 12, 14) + timedelta(days=offset)
+    seed_sport_history(isolate_sqlite_database, today)
+    rows = isolate_sqlite_database.get_sport_sessions()
+    days = [SimpleNamespace(date=date.fromisoformat(str(r["date"]))) for r in rows] + [SimpleNamespace(date=today)]
+
+    assert len(rows) == 41  # 40 séances régulières + la pointe de vitesse
+    assert _best_week_streak(days, 3) < 12

@@ -50,10 +50,15 @@ logger = logging.getLogger(__name__)
 
 class AgentService:
     def __init__(
-        self, llm: AgentLLM, registry: ToolRegistry, sport_tools: SportTools, max_llm_calls: int = 4,
+        self, llm: AgentLLM, registry: ToolRegistry, sport_tools: SportTools, max_llm_calls: int = 5,
         fast_replies: bool = True,
     ) -> None:
-        """`fast_replies` : après une modification simple, l'application rédige la réponse (pas de 2e appel Gemini)."""
+        """`fast_replies` : après une modification simple, l'application rédige la réponse (pas de 2e appel Gemini).
+
+        `max_llm_calls` : 5 laisse à Gemini de quoi chercher, lire, se reprendre après une erreur d'outil et agir
+        (ex. recopier une séance ; à 4, la demande échouait, journal de prod du 10/12/2026), en restant loin des
+        15 requêtes par minute de son modèle principal.
+        """
         self.llm = llm
         self.registry = registry
         self.sport_tools = sport_tools
