@@ -20,7 +20,7 @@
 
 ## À faire
 - [ ] Cloud Run : vérifier que le tag `pr-2` (révision 00088) est supprimé (son adresse démarrerait une seconde instance sur la même base Litestream). Proposé à Alexis, pas fait : étape `update-traffic --to-latest` dans `deploy.yml`.
-- [ ] PR `claude/serene-volta-2nvpo3` (expert Claude et courses) : merge, puis gestes de la PR ; relancer le workflow « Évaluation démo vidéo » (règles de passage de main modifiées).
+- [ ] PR #8 (expert Claude seulement sur « approfondis », outils sport/recettes de l'expert, courses, carnet de démo) : merge, gestes de la PR ; relancer le workflow « Évaluation démo vidéo ».
 - [ ] Démo CV : après merge, lancer le workflow « Évaluation démo vidéo » (10 passages) et reporter les taux dans `ROADMAP.md` ; si repas ou sport (Gemini) ne sont pas à 10/10, corriger le tour fautif ; répéter les gestes de la PR sur le téléphone avant de filmer.
 - [ ] Passer la branche par défaut du dépôt sur `main` (réglage GitHub, à faire par Alexis).
 - [ ] Lenteur au lancement : correctifs en prod depuis le 17/12 ; Alexis mesure sur le téléphone ; si c'est encore long, mesures précises (logs/métriques Cloud Run) puis Litestream ou réveil planifié sur créneaux courts (voir `ROADMAP.md`).
@@ -31,6 +31,12 @@
 - [ ] Mettre à jour les actions GitHub (Node 20 déprécié).
 
 ## Historique des sessions
+### 2026-12-18 09:00 — Expert Claude en dernier recours (retours d'Alexis sur la PR #8)
+- Fait : Gemini n'a plus `demander_expert` et un échec de Gemini ne passe plus à Claude ; « approfondis » reconnu sans LLM (`app/core/expert/deepen.py`) ; limite Gemini à 5 appels (au lieu de 6 proposés). Carnet de démo : série de 12 semaines coupée (le test de la démo échouait sur `main` le vendredi 18/12, « Les 12 Travaux » en plus de « Star du Tournage »).
+- Décisions (Alexis) : Claude seulement quand on le demande (« approfondis » ou lien), jamais à l'initiative de Gemini ; copier une séance etc. = Gemini. Attention au quota de 15 requêtes/min de Gemini 3.5 Flash Lite (pic mesuré : 4/15). (Agent) la réponse à une question de l'expert lui revient encore 10 min ; outils de l'expert gardés (sport, recettes).
+- Constat prod : 1-2 appels Gemini par demande en général, 4 au plus ; aucune erreur 429 depuis le 28/10 ; l'échec du 10/12 venait de la limite d'appels, pas du quota.
+- Fichiers touchés : `app/core/expert/{deepen,cascade}.py`, `app/core/agent/{factory,agent_service}.py`, `app/handlers/agent_handler.py`, `app/routers/interact.py`, `tests/demo_scenarios.py`, `README.md`, tests.
+- Suite : merge de la PR #8, gestes « À vérifier en prod », évaluation démo.
 ### 2026-12-17 18:00 — Point sur le journal de prod, expert Claude et courses
 - Fait : lecture du journal de prod opérationnelle (`read_dev_journal.py`, ~20 s au réveil). Le niveau de réponse est dans `parameters.level` du journal. Courses : articles séparés aussi par « . » dicté et « ; » (« 1.5 kg » reste entier). Expert Claude : outils séances (chercher, lire, modifier, planifier, enregistrer) et carnet de recettes. Gemini : 6 appels au lieu de 4 (un échec sur limite d'appels passait à Claude). Description de `demander_expert` : idées de repas via `list_recipes` (sauf plat hors carnet demandé), information manquante demandée par Gemini, actions en plusieurs outils gardées. `llm_model` du journal = modèle de l'expert quand il répond.
 - Décisions (Alexis) : option A, outils sport et recettes à l'expert (~3 000 tokens de plus par appel, ~0,6 centime) ; ne pas casser la démo vidéo. Budget toujours exclu de l'expert.
