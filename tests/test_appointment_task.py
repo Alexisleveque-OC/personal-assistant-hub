@@ -1,6 +1,7 @@
 """Rendez-vous dicté avec jour et heure (« planifie un entretien d'embauche avec vous, lundi à 10 h ») : tâche Google
 Tasks + événement Agenda, sans LLM. Tout ce qui demande un choix reste à l'agent."""
 from datetime import date, time
+import re
 
 import pytest
 from fastapi.testclient import TestClient
@@ -67,7 +68,8 @@ def test_job_interview_written_with_its_calendar_event_and_a_joke(tasks):
     assert task.titre == "Entretien d'embauche avec vous"
     assert len(events.events) == 1
     spoken = body["spoken_response"]
-    assert spoken.startswith("C'est noté : entretien d'embauche avec vous, lundi"), spoken
+    # Le dimanche, lundi est dit « demain (lundi 21/12) » : le test ne dépend pas du jour où il tourne.
+    assert re.match(r"C'est noté : entretien d'embauche avec vous, (?:demain \()?lundi", spoken), spoken
     assert "à 10 h, dans ton agenda." in spoken
     assert spoken.endswith("Je m'occupe du café, tu t'occupes de les convaincre."), spoken
 
