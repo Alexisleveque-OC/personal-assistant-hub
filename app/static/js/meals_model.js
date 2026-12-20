@@ -58,11 +58,17 @@ export function dayCards(week, todayIso) {
     const name = describe(d.date).name;
     const relative = RELATIVE[String(dayDiff(todayIso, d.date))];
     const slots = [
-      { key: "midi", label: "Midi", dish: d.lunch || null, ingredients: d.lunch_ingredients || [] },
-      { key: "soir", label: "Soir", dish: d.dinner || null, ingredients: d.dinner_ingredients || [] },
+      { key: "midi", label: "Midi", dish: d.lunch || null, ingredients: d.lunch_ingredients || [], quantities: d.lunch_quantities || {} },
+      { key: "soir", label: "Soir", dish: d.dinner || null, ingredients: d.dinner_ingredients || [], quantities: d.dinner_quantities || {} },
     ];
     return { index, title: relative ? `${relative} · ${name}` : name, empty: slots.every((s) => !s.dish), slots };
   });
+}
+
+// Pastille d'ingrédient : « Mozzarella · 2 boules » quand la quantité est connue (onglet Recettes_Quantites).
+export function ingredientLabel(name, quantities) {
+  const quantity = (quantities || {})[name];
+  return quantity ? `${name} · ${quantity}` : name;
 }
 
 // En-tête ‹ › : « Cette semaine » / « Semaine prochaine »… et la plage « 14 – 20 nov. ».

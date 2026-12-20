@@ -332,6 +332,7 @@
       <span class="sheet__handle" aria-hidden="true"></span>
       <div class="sheet__header">
         <h2 class="sheet__title" id="view-meals-title">Repas</h2>
+        <button type="button" class="icon-btn" id="btn-recipe-add" aria-label="Nouvelle recette" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M12 9v6M9 12h6"/></svg></button>
         <button type="button" class="icon-btn" data-sheet-close aria-label="Fermer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       </div>
       <div class="sheet__body">
@@ -347,6 +348,45 @@
         <div id="meal-ingredients" class="meal-ingredients" hidden></div>
       </div>
       <div class="composer-slot"></div>
+    </section>
+
+    <!-- REPAS — formulaire Recette : création ou modification, ingrédients et quantités (feuille empilée, views/recipe_form_view.js) -->
+    <section class="sheet sheet--stacked" id="view-recipe-form" role="dialog" aria-modal="true" aria-labelledby="recipe-form-title" aria-hidden="true" tabindex="-1" inert>
+      <span class="sheet__handle" aria-hidden="true"></span>
+      <div class="sheet__header sport-form__header">
+        <button type="button" class="btn" data-sheet-close>Annuler</button>
+        <h2 class="sport-form__title" id="recipe-form-title">Recette</h2>
+        <button type="submit" class="btn btn--primary" form="recipe-form">OK</button>
+      </div>
+      <div class="sheet__body">
+        <form class="form" id="recipe-form" novalidate>
+          <div class="seg seg--rail recipe-form__tabs" id="recipe-form-mode">
+            <button type="button" data-mode="creation" aria-pressed="true">Nouvelle</button>
+            <button type="button" data-mode="modification" aria-pressed="false">Modifier</button>
+          </div>
+          <p class="shopping-note muted" id="recipe-form-status" hidden>Chargement du carnet…</p>
+          <div class="field budget-combo">
+            <label class="field__label" id="recipe-form-nom-label" for="recipe-form-nom">Nom de la recette</label>
+            <input class="input" type="text" id="recipe-form-nom" maxlength="80" autocomplete="off" spellcheck="false" placeholder="ex. Tartiflette" required>
+            <ul class="budget-combo__list" id="recipe-form-recipes" aria-labelledby="recipe-form-nom-label" hidden></ul>
+          </div>
+          <div class="field budget-combo" data-modes="creation">
+            <label class="field__label" id="recipe-form-categorie-label" for="recipe-form-categorie">Catégorie (facultatif)</label>
+            <input class="input" type="text" id="recipe-form-categorie" maxlength="40" autocomplete="off" spellcheck="false" placeholder="ex. Plat, Gâteau">
+            <ul class="budget-combo__list" id="recipe-form-categories" aria-labelledby="recipe-form-categorie-label" hidden></ul>
+          </div>
+          <label class="settings-row" data-modes="creation">
+            <span class="settings-row__text">Repas complet<small>Se suffit à lui-même (sans accompagnement)</small></span>
+            <span class="switch"><input type="checkbox" id="recipe-form-complet" /><span></span></span>
+          </label>
+          <fieldset class="budget-parts">
+            <legend>Ingrédients et quantités</legend>
+            <div class="recipe-rows" id="recipe-form-rows"></div>
+            <button type="button" class="btn" id="btn-recipe-add-row">+ Ajouter un ingrédient</button>
+          </fieldset>
+          <p class="sport-form__errors" id="recipe-form-errors" role="alert" hidden></p>
+        </form>
+      </div>
     </section>
 
     <!-- VIEW 4: SPORT RUNNING & COACH OTIS -->

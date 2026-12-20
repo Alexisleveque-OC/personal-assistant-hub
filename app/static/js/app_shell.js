@@ -11,6 +11,7 @@ import { loadTasks } from "./views/tasks_view.js";
 import { initBudget, loadBudget } from "./views/budget_view.js";
 import { initDuePicker, setDuePickerVisible } from "./views/task_due_picker.js";
 import { loadMeals, resetMealsWeek } from "./views/meals_view.js";
+import { initRecipeForm } from "./views/recipe_form_view.js";
 import { initSportSheet, loadSport } from "./views/sport/sport_sheet.js";
 import { loadSecondBrain, resetSecondBrainFilters } from "./views/second_brain_view.js";
 import { loadConversationAuditLogs } from "./views/journal_view.js";
@@ -52,6 +53,7 @@ export function initShell() {
   initDuePicker();
   initSportSheet(manager);
   initBudget(manager);
+  initRecipeForm(manager, { changed: loadMeals });
 
   const composer = document.getElementById("query-form");
   const queryInput = document.getElementById("query-input");

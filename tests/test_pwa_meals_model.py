@@ -60,8 +60,9 @@ def test_cards_cover_the_whole_week_with_relative_titles():
     today = out[3]
     assert today["index"] == 3 and today["empty"] is False
     assert today["slots"] == [
-        {"key": "midi", "label": "Midi", "dish": None, "ingredients": []},
-        {"key": "soir", "label": "Soir", "dish": "Carotte Bolognaise", "ingredients": ["Carottes", "Tomates", "Oignon"]},
+        {"key": "midi", "label": "Midi", "dish": None, "ingredients": [], "quantities": {}},
+        {"key": "soir", "label": "Soir", "dish": "Carotte Bolognaise", "ingredients": ["Carottes", "Tomates", "Oignon"],
+         "quantities": {}},
     ]
     assert out[4]["empty"] is True
     assert _run(f"console.log(JSON.stringify(dayCards([], {TODAY})));") == []
@@ -128,3 +129,14 @@ def test_add_on_button_prefills_a_request_to_complete_the_dish():
     """Retours du 17/11 : « + Ajouter un plat » sur un créneau rempli → Otis complète (« Quiche lorraine + Coleslaw »)."""
     out = _run(f"console.log(JSON.stringify([addOnPrefill({WEEK}, 3, 'soir'), addOnPrefill({WEEK}, 5, 'midi')]));")
     assert out == ["Ajouter au soir de mardi 17 novembre : ", "Ajouter au midi de jeudi 19 novembre : "]
+
+
+def test_ingredient_chip_shows_the_known_quantity():
+    out = _run("""
+      const week = [{ date: "2026-12-20", day_label: "dim. 20", lunch: "Lasagnes", lunch_ingredients: ["Mozzarella", "Sauce"],
+        lunch_quantities: { Mozzarella: "2 boules" }, dinner: null, dinner_ingredients: [] }];
+      const [card] = dayCards(week, "2026-12-20");
+      const slot = card.slots[0];
+      console.log(JSON.stringify(slot.ingredients.map((name) => ingredientLabel(name, slot.quantities))));
+    """)
+    assert out == ["Mozzarella · 2 boules", "Sauce"]
