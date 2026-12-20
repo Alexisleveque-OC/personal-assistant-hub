@@ -14,6 +14,7 @@ from app.connectors.sheets.meals_connector import (
 )
 from app.connectors.sheets.models import WaitingListItem
 from app.core.agent.tools.meals_models import (
+    AddRecipeIngredientsArgs,
     AddShoppingItemsArgs,
     Cookbook,
     CookbookRecipe,
@@ -30,6 +31,8 @@ from app.core.agent.tools.meals_models import (
     MealSet,
     MealUndo,
     RayonLearnedUndo,
+    RecipeIngredientsAdded,
+    RecipeIngredientsAddedUndo,
     RecipeView,
     RemoveShoppingItemsArgs,
     SetMealArgs,
@@ -48,7 +51,9 @@ from app.core.shopping.rayon_questions import learn_and_add, rayon_cited
 
 MAX_MEAL_PLAN_DAYS = 14
 
-MealsUndo = Union[ShoppingAddedUndo, ShoppingCheckedUndo, ShoppingRemovedUndo, MealUndo, RayonLearnedUndo]
+MealsUndo = Union[
+    ShoppingAddedUndo, ShoppingCheckedUndo, ShoppingRemovedUndo, MealUndo, RayonLearnedUndo, RecipeIngredientsAddedUndo,
+]
 
 
 class MealsToolError(ToolError):
@@ -276,6 +281,28 @@ class MealsTools:
             raise MealsToolError(f"Recette « {args.nom} » introuvable dans le carnet de recettes.")
         return RecipeView(nom=recipe.name, ingredients=recipe.ingredients)
 
+    def add_recipe_ingredients(self, args: AddRecipeIngredientsArgs) -> RecipeIngredientsAdded:
+        recipe = self.connector.get_recipe_ingredients(args.recette)
+        if recipe is None:
+            raise MealsToolError(
+                f"Recette « {args.recette} » introuvable dans le carnet de recettes : seules ses recettes se complètent."
+            )
+        added: List[str] = []
+        present: List[str] = []
+        for raw in args.ingredients:
+            name = self.connector.clean_item_name(raw)
+            if not name or any(self.connector.matches_item_name(name, known) for known in recipe.ingredients + added):
+                present.append(raw.strip())
+            else:
+                added.append(name)
+        if added:
+            self.connector.add_recipe_ingredients(recipe.name, recipe.source_sheet, added)
+        return RecipeIngredientsAdded(
+            recette=recipe.name, ajoutes=added, deja_presents=present, ingredients=recipe.ingredients + added,
+            undos=[RecipeIngredientsAddedUndo(recipe=recipe.name, source_sheet=recipe.source_sheet, ingredients=added)]
+            if added else [],
+        )
+
     def list_recipes(self, _: ListRecipesArgs) -> Cookbook:
         return Cookbook(recettes=[
             CookbookRecipe(nom=r.name, categorie=r.category or None, ingredients=r.ingredients)
@@ -291,6 +318,8 @@ class MealsTools:
             return [("meal", undo.date.isoformat(), undo.moment)]
         if isinstance(undo, RayonLearnedUndo):
             return [("rayon", undo.ingredient.casefold())]
+        if isinstance(undo, RecipeIngredientsAddedUndo):
+            return [("recipe", undo.recipe.casefold(), name.casefold()) for name in undo.ingredients]
         if isinstance(undo, ShoppingCheckedUndo):
             names = undo.waiting + undo.week
         elif isinstance(undo, ShoppingRemovedUndo):
@@ -319,6 +348,14 @@ class MealsTools:
                     f"Annulation impossible : le rayon de {undo.ingredient} a été modifié depuis dans le classeur "
                     f"(« {current if current is not None else 'ligne supprimée'} » au lieu de « {undo.rayon or 'à trier'} »)."
                 )
+        elif isinstance(undo, RecipeIngredientsAddedUndo):
+            recipe = next((r for r in self.connector.get_all_recipes() if r.name == undo.recipe), None)
+            current = recipe.ingredients if recipe else []
+            gone = [name for name in undo.ingredients if name not in current]
+            if gone:
+                raise MealsToolError(
+                    f"Annulation impossible : {', '.join(gone)} n'est plus dans la recette « {undo.recipe} »."
+                )
         elif isinstance(undo, ShoppingAddedUndo):
             present = {row.item: row.is_bought for row in self.connector.get_waiting_list_rows()}
             gone = [name for name in undo.items if concerned(name) and name not in present]
@@ -342,6 +379,9 @@ class MealsTools:
         if isinstance(undo, RayonLearnedUndo):
             self.connector.forget_ingredient_rayon(undo.ingredient)
             return f"rayon de {undo.ingredient} oublié"
+        if isinstance(undo, RecipeIngredientsAddedUndo):
+            self.connector.remove_recipe_ingredients(undo.recipe, undo.source_sheet, undo.ingredients)
+            return f"{', '.join(undo.ingredients)} retiré(s) de la recette « {undo.recipe} »"
         if isinstance(undo, ShoppingAddedUndo):
             for name in undo.items:
                 self.connector.remove_shopping_item(name)

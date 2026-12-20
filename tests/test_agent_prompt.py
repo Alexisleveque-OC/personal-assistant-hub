@@ -79,3 +79,9 @@ def test_prompt_proposes_dishes_from_the_cookbook_and_plans_the_accepted_one():
     assert "list_recipes" in rules and "sans rien planifier" in rules
     # « Ok pour une tartiflette ! » après une proposition pour ce soir : set_meal sur ce repas, sans question
     assert "« Ok pour X »" in rules and "sans question" in rules
+
+
+def test_prompt_tells_completing_a_recipe_apart_from_shopping():
+    rules = build_system_prompt(date(2026, 12, 20), []).split("Aujourd'hui :")[0]
+    # « Ajoute des lardons à la recette de la tartiflette » : le carnet, pas la liste de courses
+    assert "add_recipe_ingredients" in rules and "à la recette" in rules

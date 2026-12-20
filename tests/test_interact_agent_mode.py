@@ -429,3 +429,30 @@ def test_agent_unknown_article_question_is_asked_by_the_app_and_answered_without
 
     assert waiting_rows(meals_sheet)[-1] == ("Beurre", False)
     assert meals_sheet.worksheet("Ingredients_Rayons").get_all_values()[-1] != ["Papier cadeau", "Entretien"]
+
+
+@pytest.mark.parametrize("query", [
+    "Ajoute des lardons à la recette du gratin de courgettes",
+    "Otis, tu peux rajouter les lardons dans la recette du gratin de courgettes ?",
+])
+def test_ingredient_added_to_a_recipe_by_the_agent_then_undone(db, agent_mode, meals_sheet, query):
+    from tests.meals_fakes import recipe_row, waiting_rows
+
+    llm = ScriptedLLM([
+        call_turn({"name": "add_recipe_ingredients",
+                   "args": {"recette": "gratin de courgettes", "ingredients": ["lardons"]}}),
+        text_turn("J'ai ajouté les lardons à la recette du gratin de courgettes."),
+    ])
+    set_agent_llm(llm)
+
+    body = _ask(query, session_id="recipe-add")
+
+    assert body["intent"]["intent"] == "agent"  # ni la voie rapide des courses, ni l'ajout des ingrédients aux courses
+    assert "add_recipe_ingredients" in {d["name"] for d in llm.requests[0]["tools"]}
+    assert recipe_row(meals_sheet, "Gratin de courgettes") == ["Courgette", "Crème fraîche", "Gruyère", "Lardons"]
+    assert waiting_rows(meals_sheet) == [("Lait", False), ("Pain", False)]
+
+    undone = _ask("annule ça", session_id="recipe-add")
+
+    assert "Lardons" in undone["spoken_response"]
+    assert recipe_row(meals_sheet, "Gratin de courgettes") == ["Courgette", "Crème fraîche", "Gruyère"]

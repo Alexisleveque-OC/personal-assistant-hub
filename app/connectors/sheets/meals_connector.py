@@ -18,6 +18,7 @@ except ImportError:
 
 from app.config import settings
 from app.connectors.base import BaseConnector
+from app.connectors.sheets.budget_connector import _column_letters
 from app.connectors.sheets.models import (
     DayMealPlan,
     MealWeekDay,
@@ -495,6 +496,56 @@ class MealsShoppingConnector(BaseConnector):
             return best_match
 
         return None
+
+    # Onglets « Recettes » / « Recette festive » : plat, catégorie, catégorie 2, complet, puis un ingrédient par cellule.
+    _RECIPE_FIRST_INGREDIENT = 4  # index 0 de la colonne E
+
+    def _fresh_recipe_row(self, recipe_name: str, source_sheet: str) -> Tuple[Any, int, List[str]]:
+        """Onglet, numéro de ligne (1-indexé) et cellules de la recette, relus sans cache avant une écriture."""
+        ws = self._spreadsheet.worksheet(source_sheet)
+        rows = ws.get_all_values()
+        for idx, row in enumerate(rows[1:], start=2):
+            if row and row[0].strip() == recipe_name:
+                return ws, idx, list(row)
+        raise RecipeNotFoundError(
+            f"Recette « {recipe_name} » introuvable dans l'onglet « {source_sheet} » (renommée ou supprimée depuis ?)."
+        )
+
+    def add_recipe_ingredients(self, recipe_name: str, source_sheet: str, ingredients: List[str]) -> None:
+        """Écrit les ingrédients à la suite du dernier ingrédient de la recette (grille élargie si besoin)."""
+        if not ingredients:
+            raise ValueError("add_recipe_ingredients : aucun ingrédient à ajouter.")
+        ws, row_idx, row = self._fresh_recipe_row(recipe_name, source_sheet)
+        filled = [i for i, cell in enumerate(row) if i >= self._RECIPE_FIRST_INGREDIENT and cell.strip()]
+        first = (filled[-1] + 1) if filled else self._RECIPE_FIRST_INGREDIENT
+        last = first + len(ingredients) - 1
+        if ws.col_count < last + 1:
+            ws.add_cols(last + 1 - ws.col_count)
+        ws.update(
+            range_name=f"{_column_letters(first)}{row_idx}:{_column_letters(last)}{row_idx}",
+            values=[list(ingredients)], value_input_option="RAW",  # texte tel quel : « 1/2 » ne devient pas une date
+        )
+        self.invalidate_cache("recipes")
+
+    def remove_recipe_ingredients(self, recipe_name: str, source_sheet: str, ingredients: List[str]) -> None:
+        """Vide la dernière cellule portant exactement chaque ingrédient ; les autres cellules ne bougent pas."""
+        ws, row_idx, row = self._fresh_recipe_row(recipe_name, source_sheet)
+        cleared: List[int] = []
+        for name in ingredients:
+            spots = [
+                i for i, cell in enumerate(row)
+                if i >= self._RECIPE_FIRST_INGREDIENT and cell.strip() == name and i not in cleared
+            ]
+            if not spots:
+                raise RecipeNotFoundError(f"Ingrédient « {name} » absent de la recette « {recipe_name} ».")
+            cleared.append(spots[-1])
+        first, last = min(cleared), max(cleared)
+        cells = ["" if i in cleared else row[i] for i in range(first, last + 1)]
+        ws.update(
+            range_name=f"{_column_letters(first)}{row_idx}:{_column_letters(last)}{row_idx}",
+            values=[cells], value_input_option="RAW",
+        )
+        self.invalidate_cache("recipes")
 
     def _get_rayons_map(self) -> Dict[str, str]:
         """Charge le catalogue des rayons en cache mémoire (TTL) pour économiser les quotas d'appels API.
