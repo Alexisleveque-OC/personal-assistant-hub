@@ -1,6 +1,6 @@
 """Contrats Pydantic stricts des outils Repas & Courses de l'agent (arguments, vues et instantanés d'annulation)."""
 from datetime import date as dt_date
-from typing import List, Literal, Optional, Union
+from typing import Dict, List, Literal, Optional, Union
 
 from pydantic import BaseModel, Field
 
@@ -75,6 +75,25 @@ class AddRecipeIngredientsArgs(StrictArgs):
     )
 
 
+class RecipeIngredientArg(StrictArgs):
+    nom: str = Field(min_length=1, pattern=r"\S", description="Ingrédient en français, sans quantité.")
+    quantite: Optional[str] = Field(None, max_length=40, description="Quantité dite par l'utilisateur (« 200 g », « 2 »).")
+
+
+class CreateRecipeArgs(StrictArgs):
+    nom: str = Field(min_length=1, max_length=80, pattern=r"\S", description="Nom de la nouvelle recette.")
+    categorie: Optional[str] = Field(None, max_length=40, description="Catégorie, seulement si dite par l'utilisateur.")
+    complet: bool = Field(False, description="true si l'utilisateur dit que c'est un repas complet.")
+    ingredients: List[RecipeIngredientArg] = Field(min_length=1, max_length=30)
+
+
+class SetRecipeQuantitiesArgs(StrictArgs):
+    recette: str = Field(min_length=1, pattern=r"\S", description="Recette du carnet.")
+    quantites: List[RecipeIngredientArg] = Field(
+        min_length=1, max_length=30, description="Ingrédients de la recette et leur quantité (vide : quantité effacée).",
+    )
+
+
 class ListRecipesArgs(StrictArgs):
     """Aucun paramètre : tout le carnet de recettes."""
 
@@ -107,6 +126,7 @@ class MealPlanView(BaseModel):
 class RecipeView(BaseModel):
     nom: str
     ingredients: List[str]
+    quantites: Dict[str, str] = Field(default_factory=dict, description="Quantités connues, par ingrédient.")
 
 
 class CookbookRecipe(BaseModel):
@@ -152,6 +172,20 @@ class RecipeIngredientsAddedUndo(BaseModel):
     recipe: str
     source_sheet: str
     ingredients: List[str]
+
+
+class RecipeCreatedUndo(BaseModel):
+    """Recette créée : l'annulation supprime sa ligne et ses quantités."""
+    kind: Literal["recipe_created"] = "recipe_created"
+    recipe: str
+
+
+class RecipeQuantitiesUndo(BaseModel):
+    """Quantités écrites : l'annulation remet `before` (None : pas de quantité)."""
+    kind: Literal["recipe_quantities"] = "recipe_quantities"
+    recipe: str
+    before: Dict[str, Optional[str]]
+    after: Dict[str, str]
 
 
 class MealUndo(BaseModel):
@@ -206,3 +240,16 @@ class RecipeIngredientsAdded(BaseModel):
     deja_presents: List[str] = Field(description="Ingrédients déjà dans la recette : rien n'a été écrit pour eux.")
     ingredients: List[str] = Field(description="Ingrédients de la recette après l'ajout.")
     undos: List[RecipeIngredientsAddedUndo]
+
+
+class RecipeCreated(BaseModel):
+    recette: str
+    ingredients: List[str]
+    quantites: Dict[str, str]
+    undos: List[RecipeCreatedUndo]
+
+
+class RecipeQuantitiesSet(BaseModel):
+    recette: str
+    quantites: Dict[str, str] = Field(description="Quantités de la recette après l'écriture.")
+    undos: List[RecipeQuantitiesUndo]

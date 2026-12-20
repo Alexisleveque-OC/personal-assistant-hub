@@ -14,6 +14,7 @@ logger = logging.getLogger(__name__)
 
 WEEKDAYS_FR = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
 UNDO_INTENT = "undo_last_action"
+RECIPE_FORM_INTENT = "recipe_form"  # formulaire Recette de la feuille Repas (création ou modification, sans LLM)
 BUDGET_FORM_INTENT = "budget_form"  # saisie du formulaire de l'écran Budget (sans LLM)
 
 
@@ -86,6 +87,12 @@ def swile_import_label(form: Dict[str, Any]) -> str:
     return "Import Swile : " + ", ".join(parts)
 
 
+def recipe_form_label(form: Dict[str, Any]) -> str:
+    """Formulaire Recette de la feuille Repas : « Recette créée : X » ou « Recette modifiée : X »."""
+    verb = "créée" if form.get("mode") == "creation" else "modifiée"
+    return f"Recette {verb} : {form.get('nom', '')}".rstrip(" :")
+
+
 def budget_form_label(form: Dict[str, Any]) -> str:
     """Saisie d'un formulaire de l'écran Budget (étapes 7b, 7c) : même libellé que la saisie vocale."""
     if form.get("type") == "swile":
@@ -114,6 +121,8 @@ _TOOL_LABELS: Dict[str, Callable[[Dict[str, Any]], Optional[str]]] = {
         ("Plat ajouté au repas" if a.get("mode") == "ajouter" else "Repas prévu") + (f" : {a['plat']}" if a.get("plat") else "")
     ),
     "clear_meal": lambda a: "Repas retiré du planning",
+    "create_recipe": lambda a: f"Recette créée : {a.get('nom', '')}".rstrip(" :"),
+    "set_recipe_quantities": lambda a: f"Quantités modifiées : {a.get('recette', '')}".rstrip(" :"),
     "add_recipe_ingredients": lambda a: _items_label(a.get("ingredients", []), "ajouté", f"à la recette {a.get('recette', '')}"),
     "log_sport_session": lambda a: _session_label(a.get("date"), "enregistrée", a.get("distance_km")),
     "plan_sport_session": lambda a: _session_label(a.get("date"), "planifiée"),
@@ -165,6 +174,7 @@ _INTENT_LABELS: Dict[str, Callable[[Dict[str, Any]], Optional[str]]] = {
     "teach_assistant": lambda p: "Correction mémorisée",
     "log_expense": lambda p: "Dépense enregistrée",
     BUDGET_FORM_INTENT: lambda p: budget_form_label(p.get("form") or {}),
+    RECIPE_FORM_INTENT: lambda p: recipe_form_label(p.get("form") or {}),
     UNDO_INTENT: lambda p: "Dernière action annulée",
 }
 

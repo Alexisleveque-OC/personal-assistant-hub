@@ -19,7 +19,7 @@
 - Actions GitHub sur Node 20 (déprécié) : à mettre à jour.
 
 ## À faire
-- [ ] PR « ajouter un ingrédient à une recette » : merge, gestes de la PR sur le téléphone.
+- [ ] PR « créer une recette » (formulaire + voix + quantités) : merge, gestes de la PR sur le téléphone ; vérifier que l'onglet `Recettes_Quantites` créé ne gêne pas les formules du classeur.
 - [ ] Cloud Run : vérifier que le tag `pr-2` (révision 00088) est supprimé (son adresse démarrerait une seconde instance sur la même base Litestream). Proposé à Alexis, pas fait : étape `update-traffic --to-latest` dans `deploy.yml`.
 - [ ] PR #8 (expert Claude seulement sur « approfondis », outils sport/recettes de l'expert, courses, carnet de démo) : merge, gestes de la PR ; relancer le workflow « Évaluation démo vidéo ».
 - [ ] Démo CV : après merge, lancer le workflow « Évaluation démo vidéo » (10 passages) et reporter les taux dans `ROADMAP.md` ; si repas ou sport (Gemini) ne sont pas à 10/10, corriger le tour fautif ; répéter les gestes de la PR sur le téléphone avant de filmer.
@@ -32,6 +32,11 @@
 - [ ] Mettre à jour les actions GitHub (Node 20 déprécié).
 
 ## Historique des sessions
+### 2026-12-20 16:00 — Créer une recette, avec ingrédients et quantités (PR #9 « ajouter un ingrédient » mergée)
+- Fait : connecteur `create_recipe`, `set_recipe_quantities`, `delete_recipe`, `known_ingredients` ; quantités dans le nouvel onglet `Recettes_Quantites` (Plat, Ingrédient, Quantité), créé au premier besoin. Outils agent `create_recipe`, `set_recipe_quantities` (annulables), `get_recipe` renvoie les quantités ; prompt. API `GET /api/v1/meals/recipes/catalog`, `POST`/`PUT /api/v1/meals/recipes` (journal → « Dernières actions »). PWA : feuille empilée « Recette » (Nouvelle / Modifier, suggestions d'ingrédients et de catégories, quantité par ligne), bouton dans l'en-tête Repas et « Modifier la recette » sur un plat ; quantités sur les pastilles d'ingrédients ; Otis cite les quantités. SW v66.
+- Décisions (Alexis) : quantités dans un onglet séparé ; quantités pour la recette seulement (pas dans les courses) ; création à la voix et à l'écran. (Agent) modification = compléter (ni renommer ni retirer un ingrédient) ; nouvelle recette toujours dans `Recettes` (pas `Recette festive`), sans catégorie 2.
+- Fichiers touchés : `app/connectors/sheets/{meals_connector,models}.py`, `app/core/agent/tools/meals_*`, `app/core/agent/{undo,prompt}.py`, `app/core/home/recent_actions.py`, `app/handlers/meals_handler.py`, `app/routers/{recipes,recipe_form_models}.py`, `app/main.py`, `app/static/{index.html,sw.js,styles/app.css}`, `app/static/js/{recipe_form_model,meals_model}.js`, `app/static/js/views/{recipe_form_view,meals_view}.js`, `app/static/js/api/meals.js`, `README.md`, tests.
+- Suite : merge, gestes de la PR.
 ### 2026-12-20 14:00 — Ajouter un ingrédient à une recette du carnet
 - Fait : outil agent `add_recipe_ingredients` (recette du carnet retrouvée avec tolérance, ingrédients écrits à la suite du dernier dans l'onglet source, grille élargie si besoin, doublons ignorés, cache recettes invalidé) ; annulation (`RecipeIngredientsAddedUndo`, vide les cellules écrites) ; libellé « Dernières actions » ; règle du prompt (« à la recette » = carnet, pas courses). Test d'entretien d'embauche rendu indépendant du jour (échouait le dimanche sur `main`).
 - Décisions (agent) : recette absente du carnet → refus, pas de création ; nom nettoyé comme un article de courses (« des lardons » → « Lardons ») ; outil non donné à l'expert Claude (tokens). Prod vérifiée en mode agent (journal).

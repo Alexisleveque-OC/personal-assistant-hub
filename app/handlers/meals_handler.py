@@ -125,7 +125,11 @@ async def handle_meals_intent(
             if connector:
                 recipe = connector.get_recipe_ingredients(recipe_name)
                 if recipe:
-                    spoken = f"Pour préparer {recipe.name}, il vous faut : {', '.join(recipe.ingredients)}."
+                    listed = [
+                        f"{name} ({recipe.quantities[name]})" if recipe.quantities.get(name) else name
+                        for name in recipe.ingredients
+                    ]
+                    spoken = f"Pour préparer {recipe.name}, il vous faut : {', '.join(listed)}."
                     data["recipe"] = recipe.model_dump()
                     session_ctx["last_recipe"] = recipe.name
                 else:

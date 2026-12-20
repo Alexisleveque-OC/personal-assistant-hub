@@ -9,6 +9,7 @@ from typing import Collection, Dict, List, Optional, Union
 
 from app.connectors.sheets.meals_connector import (
     DayMealPlanNotFoundError,
+    RecipeAlreadyExistsError,
     MealsShoppingConnector,
     PlanningWorksheetNotFoundError,
 )
@@ -21,6 +22,7 @@ from app.core.agent.tools.meals_models import (
     CheckShoppingItemsArgs,
     ClearMealArgs,
     ClearBoughtArgs,
+    CreateRecipeArgs,
     GetMealPlanArgs,
     GetRecipeArgs,
     GetShoppingListArgs,
@@ -31,9 +33,15 @@ from app.core.agent.tools.meals_models import (
     MealSet,
     MealUndo,
     RayonLearnedUndo,
+    RecipeCreated,
+    RecipeCreatedUndo,
+    RecipeIngredientArg,
     RecipeIngredientsAdded,
     RecipeIngredientsAddedUndo,
+    RecipeQuantitiesSet,
+    RecipeQuantitiesUndo,
     RecipeView,
+    SetRecipeQuantitiesArgs,
     RemoveShoppingItemsArgs,
     SetMealArgs,
     ShoppingAdded,
@@ -53,6 +61,7 @@ MAX_MEAL_PLAN_DAYS = 14
 
 MealsUndo = Union[
     ShoppingAddedUndo, ShoppingCheckedUndo, ShoppingRemovedUndo, MealUndo, RayonLearnedUndo, RecipeIngredientsAddedUndo,
+    RecipeCreatedUndo, RecipeQuantitiesUndo,
 ]
 
 
@@ -279,7 +288,7 @@ class MealsTools:
         recipe = self.connector.get_recipe_ingredients(args.nom)
         if recipe is None:
             raise MealsToolError(f"Recette « {args.nom} » introuvable dans le carnet de recettes.")
-        return RecipeView(nom=recipe.name, ingredients=recipe.ingredients)
+        return RecipeView(nom=recipe.name, ingredients=recipe.ingredients, quantites=recipe.quantities)
 
     def add_recipe_ingredients(self, args: AddRecipeIngredientsArgs) -> RecipeIngredientsAdded:
         recipe = self.connector.get_recipe_ingredients(args.recette)
@@ -303,6 +312,47 @@ class MealsTools:
             if added else [],
         )
 
+    def create_recipe(self, args: CreateRecipeArgs) -> RecipeCreated:
+        ingredients, quantities = self._ingredient_list(args.ingredients)
+        try:
+            recipe = self.connector.create_recipe(
+                args.nom, category=args.categorie or "", is_complete=args.complet,
+                ingredients=ingredients, quantities=quantities,
+            )
+        except (RecipeAlreadyExistsError, ValueError) as exc:
+            raise MealsToolError(f"{exc} Rien n'a été créé.") from exc
+        return RecipeCreated(
+            recette=recipe.name, ingredients=recipe.ingredients, quantites=recipe.quantities,
+            undos=[RecipeCreatedUndo(recipe=recipe.name)],
+        )
+
+    def set_recipe_quantities(self, args: SetRecipeQuantitiesArgs) -> RecipeQuantitiesSet:
+        recipe = self.connector.get_recipe_ingredients(args.recette)
+        if recipe is None:
+            raise MealsToolError(f"Recette « {args.recette} » introuvable dans le carnet de recettes.")
+        wanted: Dict[str, str] = {}
+        unknown: List[str] = []
+        for item in args.quantites:
+            match = next((i for i in recipe.ingredients if self.connector.matches_item_name(item.nom, i)), None)
+            if match is None:
+                unknown.append(item.nom.strip())
+            else:
+                wanted[match] = (item.quantite or "").strip()
+        if unknown:
+            raise MealsToolError(
+                f"{', '.join(unknown)} absent(s) de la recette « {recipe.name} » (ingrédients : "
+                f"{', '.join(recipe.ingredients)}) : ajoute-les d'abord avec add_recipe_ingredients. Rien n'a été écrit."
+            )
+        changed = {ing: qty for ing, qty in wanted.items() if recipe.quantities.get(ing, "") != qty}
+        if not changed:
+            return RecipeQuantitiesSet(recette=recipe.name, quantites=recipe.quantities, undos=[])
+        before = self.connector.set_recipe_quantities(recipe.name, changed)
+        after = {**recipe.quantities, **changed}
+        return RecipeQuantitiesSet(
+            recette=recipe.name, quantites={k: v for k, v in after.items() if v},
+            undos=[RecipeQuantitiesUndo(recipe=recipe.name, before=before, after=changed)],
+        )
+
     def list_recipes(self, _: ListRecipesArgs) -> Cookbook:
         return Cookbook(recettes=[
             CookbookRecipe(nom=r.name, categorie=r.category or None, ingredients=r.ingredients)
@@ -320,6 +370,10 @@ class MealsTools:
             return [("rayon", undo.ingredient.casefold())]
         if isinstance(undo, RecipeIngredientsAddedUndo):
             return [("recipe", undo.recipe.casefold(), name.casefold()) for name in undo.ingredients]
+        if isinstance(undo, RecipeCreatedUndo):
+            return [("recipe", undo.recipe.casefold())]
+        if isinstance(undo, RecipeQuantitiesUndo):
+            return [("recipe_quantity", undo.recipe.casefold(), name.casefold()) for name in undo.after]
         if isinstance(undo, ShoppingCheckedUndo):
             names = undo.waiting + undo.week
         elif isinstance(undo, ShoppingRemovedUndo):
@@ -347,6 +401,18 @@ class MealsTools:
                 raise MealsToolError(
                     f"Annulation impossible : le rayon de {undo.ingredient} a été modifié depuis dans le classeur "
                     f"(« {current if current is not None else 'ligne supprimée'} » au lieu de « {undo.rayon or 'à trier'} »)."
+                )
+        elif isinstance(undo, RecipeCreatedUndo):
+            if not any(r.name == undo.recipe for r in self.connector.get_all_recipes()):
+                raise MealsToolError(f"Annulation impossible : la recette « {undo.recipe} » n'est plus dans le carnet.")
+        elif isinstance(undo, RecipeQuantitiesUndo):
+            recipe = next((r for r in self.connector.get_all_recipes() if r.name == undo.recipe), None)
+            current = recipe.quantities if recipe else {}
+            changed = [ing for ing, qty in undo.after.items() if current.get(ing, "") != qty]
+            if recipe is None or changed:
+                raise MealsToolError(
+                    f"Annulation impossible : les quantités de « {undo.recipe} » ont été modifiées depuis "
+                    f"({', '.join(changed) or 'recette absente'})."
                 )
         elif isinstance(undo, RecipeIngredientsAddedUndo):
             recipe = next((r for r in self.connector.get_all_recipes() if r.name == undo.recipe), None)
@@ -379,6 +445,12 @@ class MealsTools:
         if isinstance(undo, RayonLearnedUndo):
             self.connector.forget_ingredient_rayon(undo.ingredient)
             return f"rayon de {undo.ingredient} oublié"
+        if isinstance(undo, RecipeCreatedUndo):
+            self.connector.delete_recipe(undo.recipe)
+            return f"recette « {undo.recipe} » supprimée du carnet"
+        if isinstance(undo, RecipeQuantitiesUndo):
+            self.connector.set_recipe_quantities(undo.recipe, {k: v or "" for k, v in undo.before.items()})
+            return f"quantités de la recette « {undo.recipe} » rétablies"
         if isinstance(undo, RecipeIngredientsAddedUndo):
             self.connector.remove_recipe_ingredients(undo.recipe, undo.source_sheet, undo.ingredients)
             return f"{', '.join(undo.ingredients)} retiré(s) de la recette « {undo.recipe} »"
@@ -393,6 +465,19 @@ class MealsTools:
         return f"{', '.join(it.item for it in undo.items)} remis sur la liste de courses"
 
     # --- Interne ------------------------------------------------------------------------------------------------
+
+    def _ingredient_list(self, items: List[RecipeIngredientArg]) -> tuple[List[str], Dict[str, str]]:
+        """Noms nettoyés comme des articles de courses (« des lardons » → « Lardons »), sans doublon, et quantités."""
+        names: List[str] = []
+        quantities: Dict[str, str] = {}
+        for item in items:
+            name = self.connector.clean_item_name(item.nom)
+            if any(self.connector.matches_item_name(name, known) for known in names):
+                raise MealsToolError(f"Ingrédient « {item.nom.strip()} » en double dans la recette. Rien n'a été créé.")
+            names.append(name)
+            if item.quantite and item.quantite.strip():
+                quantities[name] = item.quantite.strip()
+        return names, quantities
 
     def _set_checked(self, checked: bool, waiting: List[str], week: List[str]) -> None:
         if waiting:

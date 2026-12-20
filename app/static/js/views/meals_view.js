@@ -8,10 +8,12 @@
 import { deleteMeal, fetchShoppingData, fetchWeekMeals, restoreMeal } from "../api.js";
 import { showToast, showToastError } from "../toast.js";
 import {
-  addOnPrefill, dayCards, defaultDay, hasIngredientsButton, ideaPrompt, ingredientsMessage, slotPrefill, weekIngredients, weekNav,
+  addOnPrefill, dayCards, defaultDay, hasIngredientsButton, ideaPrompt, ingredientLabel, ingredientsMessage, slotPrefill,
+  weekIngredients, weekNav,
   weekStrip,
 } from "../meals_model.js";
 import { sendInteraction } from "./chat_view.js";
+import { openRecipeForm } from "./recipe_form_view.js";
 import { button, el, periodNav } from "./sport/dom.js";
 
 const navSlot = document.getElementById("meal-nav");
@@ -193,7 +195,7 @@ function renderSlot(dayIndex, slot) {
   panel.hidden = true;
   if (slot.ingredients.length) {
     const chips = el("div", "chips meal-row__ingredients");
-    chips.append(...slot.ingredients.map((name) => el("span", "chip", name)));
+    chips.append(...slot.ingredients.map((name) => el("span", "chip", ingredientLabel(name, slot.quantities))));
     panel.append(chips);
   }
   const actions = el("div", "meal-row__actions");
@@ -201,7 +203,14 @@ function renderSlot(dayIndex, slot) {
   addOn.addEventListener("click", () => prefill(addOnPrefill(week, dayIndex, slot.key)));
   const remove = button("btn btn--danger", "Supprimer", `Supprimer « ${slot.dish} »`);
   remove.addEventListener("click", () => removeDish(dayIndex, slot, remove));
-  actions.append(addOn, remove);
+  actions.append(addOn);
+  if (slot.ingredients.length) {
+    // Recette connue : on complète ses quantités ou ses ingrédients (formulaire Recette, onglet « Modifier »).
+    const edit = button("btn", "Modifier la recette", `Modifier la recette « ${slot.dish} »`);
+    edit.addEventListener("click", () => openRecipeForm(edit, slot.dish));
+    actions.append(edit);
+  }
+  actions.append(remove);
   panel.append(actions);
   toggle.addEventListener("click", () => {
     panel.hidden = !panel.hidden;

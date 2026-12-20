@@ -1,4 +1,4 @@
-const CACHE_NAME = "pah-pwa-cache-v65";
+const CACHE_NAME = "pah-pwa-cache-v66";
 const ASSETS_TO_CACHE = [
   "/app",
   "/static/styles/hub.css",
@@ -47,6 +47,7 @@ const ASSETS_TO_CACHE = [
   "/static/js/views/budget_swile_view.js",
   "/static/js/views/task_due_picker.js",
   "/static/js/views/meals_view.js",
+  "/static/js/views/recipe_form_view.js",
   "/static/js/views/sport_view.js",
   "/static/js/sport_model.js",
   "/static/js/views/sport/dom.js",
@@ -62,6 +63,7 @@ const ASSETS_TO_CACHE = [
   "/static/js/budget_form_model.js",
   "/static/js/budget_swile_model.js",
   "/static/js/meals_model.js",
+  "/static/js/recipe_form_model.js",
   "/static/js/db_date.js",
   "/static/js/notes_model.js",
   "/static/js/journal_model.js",

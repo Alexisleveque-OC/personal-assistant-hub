@@ -60,3 +60,19 @@ export async function deleteMeal(dateIso, moment) {
 export async function restoreMeal(dateIso, moment, plat) {
   return mealPlanRequest(dateIso, moment, { method: "PUT", body: JSON.stringify({ plat }) }, "Plat non rétabli");
 }
+
+// Formulaire Recette (20/12) : catalogue (catégories, ingrédients connus, recettes avec quantités), création (POST)
+// et modification (PUT). 201/200 avec `message` et `action_id` (annulable via « Dernières actions ») ; 422 refus
+// (nom déjà pris, doublon : rien n'est écrit), 404 recette inconnue, 503 / 502 classeur indisponible.
+async function recipeRequest(path, init, fallback) {
+  const res = await fetch(`/api/v1/meals/recipes${path}`, { ...init, headers: getAuthHeaders() });
+  if (!res.ok) {
+    const errJson = await res.json().catch(() => null);
+    throw new Error((errJson && typeof errJson.detail === "string" && errJson.detail) || `${fallback} (${res.status})`);
+  }
+  return await res.json();
+}
+
+export const fetchRecipeCatalog = () => recipeRequest("/catalog", { method: "GET" }, "Carnet de recettes indisponible");
+export const createRecipe = (payload) => recipeRequest("", { method: "POST", body: JSON.stringify(payload) }, "Recette non créée");
+export const updateRecipe = (payload) => recipeRequest("", { method: "PUT", body: JSON.stringify(payload) }, "Recette non modifiée");

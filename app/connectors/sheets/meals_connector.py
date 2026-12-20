@@ -39,6 +39,11 @@ class RecipeNotFoundError(MealsConnectorError):
     pass
 
 
+class RecipeAlreadyExistsError(MealsConnectorError):
+    """Exception levée lorsqu'on crée une recette dont le nom est déjà dans le carnet."""
+    pass
+
+
 class DayMealPlanNotFoundError(MealsConnectorError):
     """Exception levée lorsqu'aucun repas n'est trouvé pour une date."""
     pass
@@ -47,6 +52,12 @@ class DayMealPlanNotFoundError(MealsConnectorError):
 class PlanningWorksheetNotFoundError(DayMealPlanNotFoundError):
     """Exception explicite levée lorsqu'un onglet de planning annuel est introuvable."""
     pass
+
+
+# Quantités des ingrédients, à part de « Recettes » dont la liste « Cette semaine » et les rayons du classeur
+# dépendent (décision d'Alexis du 20/12/2026). Onglet créé au premier enregistrement d'une quantité.
+RECIPE_QUANTITIES_SHEET = "Recettes_Quantites"
+RECIPE_QUANTITIES_HEADER = ["Plat", "Ingrédient", "Quantité"]
 
 
 def resolve_meals_worksheet_name(available_worksheets: List[str], year: Optional[int] = None) -> str:
@@ -103,6 +114,7 @@ class MealsShoppingConnector(BaseConnector):
             self._spreadsheet = gc.open_by_key(settings.spreadsheet_meals_shopping_id)
 
         self._rayons_cache: Optional[Dict[str, str]] = None
+        self._rayon_ingredient_names: List[str] = []
         self._rayons_cache_time: float = 0.0
         self._recipes_cache: Optional[List[Recipe]] = None
         self._shopping_cache: Optional[Dict[str, Any]] = None
@@ -280,11 +292,26 @@ class MealsShoppingConnector(BaseConnector):
                 day_label=f"{WEEKDAY_ABBR_FR[day.weekday()]} {day.day}",
                 lunch=lunch,
                 lunch_ingredients=self._dish_ingredients(lunch),
+                lunch_quantities=self._dish_quantities(lunch),
                 dinner=dinner,
                 dinner_ingredients=self._dish_ingredients(dinner),
+                dinner_quantities=self._dish_quantities(dinner),
                 is_today=day == today,
             ))
         return days
+
+    def _dish_quantities(self, dish: Optional[str]) -> Dict[str, str]:
+        """Quantités connues des ingrédients d'un plat (ou des parties d'un plat composé)."""
+        if not dish:
+            return {}
+        recipe = self.get_recipe_ingredients(dish)
+        parts = [recipe] if recipe else [self.get_recipe_ingredients(p.strip()) for p in re.split(r"\+|\bet\b", dish)]
+        found: Dict[str, str] = {}
+        for part in parts:
+            if part:
+                for ingredient, qty in part.quantities.items():
+                    found.setdefault(ingredient, qty)
+        return found
 
     def _dish_ingredients(self, dish: Optional[str]) -> List[str]:
         """Ingrédients d'un plat, ou des parties connues d'un plat composé (« A + B », « A et B »), sans doublon."""
@@ -426,8 +453,33 @@ class MealsShoppingConnector(BaseConnector):
             except Exception:
                 pass
 
+        quantities = self._read_quantities()
+        for recipe in recipes:
+            recipe.quantities = {
+                ing: qty for ing, qty in quantities.get(recipe.name, {}).items() if ing in recipe.ingredients
+            }
         self._recipes_cache = recipes
         return self._recipes_cache
+
+    def _quantities_sheet(self, create: bool) -> Optional[Any]:
+        """Onglet des quantités ; absent : None, ou créé avec son en-tête si `create`."""
+        titles = [ws.title for ws in self._spreadsheet.worksheets()]
+        if RECIPE_QUANTITIES_SHEET in titles:
+            return self._spreadsheet.worksheet(RECIPE_QUANTITIES_SHEET)
+        if not create:
+            return None
+        ws = self._spreadsheet.add_worksheet(title=RECIPE_QUANTITIES_SHEET, rows=200, cols=len(RECIPE_QUANTITIES_HEADER))
+        ws.append_row(RECIPE_QUANTITIES_HEADER, value_input_option="RAW")
+        return ws
+
+    def _read_quantities(self) -> Dict[str, Dict[str, str]]:
+        """Plat → {ingrédient: quantité}, lu dans « Recettes_Quantites » (vide si l'onglet n'existe pas encore)."""
+        ws = self._quantities_sheet(create=False)
+        result: Dict[str, Dict[str, str]] = {}
+        for row in ws.get_all_values()[1:] if ws is not None else []:
+            if len(row) >= 3 and row[0].strip() and row[1].strip() and row[2].strip():
+                result.setdefault(row[0].strip(), {})[row[1].strip()] = row[2].strip()
+        return result
 
     def get_all_recipes(self) -> List[Recipe]:
         """Carnet complet (recettes standard et festives), depuis le cache."""
@@ -547,6 +599,100 @@ class MealsShoppingConnector(BaseConnector):
         )
         self.invalidate_cache("recipes")
 
+    def find_same_recipe(self, name: str) -> Optional[Recipe]:
+        """Recette du carnet portant ce nom (casse, accents, tirets et pluriels simples ignorés), sans approximation."""
+        norm, stem = self._normalize(name), self._stem_tokens(name)
+        for recipe in self._get_all_recipes():
+            rec_norm = self._normalize(recipe.name)
+            if rec_norm == norm or rec_norm.replace(" ", "") == norm.replace(" ", "") or self._stem_tokens(recipe.name) == stem:
+                return recipe
+        return None
+
+    def create_recipe(
+        self, name: str, category: str, is_complete: bool, ingredients: List[str], quantities: Dict[str, str],
+    ) -> Recipe:
+        """Nouvelle ligne de « Recettes » (un ingrédient par cellule) et quantités dans « Recettes_Quantites »."""
+        name = name.strip()
+        if not name:
+            raise ValueError("create_recipe : nom de recette vide.")
+        if not ingredients:
+            raise ValueError(f"create_recipe : la recette « {name} » doit avoir au moins un ingrédient.")
+        existing = self.find_same_recipe(name)
+        if existing is not None:
+            raise RecipeAlreadyExistsError(f"La recette « {existing.name} » est déjà dans le carnet ({existing.source_sheet}).")
+        unknown = [ing for ing in quantities if ing not in ingredients]
+        if unknown:
+            raise ValueError(f"Quantité pour {', '.join(unknown)}, absent(s) des ingrédients de « {name} ».")
+        ws = self._spreadsheet.worksheet("Recettes")
+        ws.append_row([name, category.strip(), "", is_complete, *ingredients], value_input_option="RAW")
+        self.invalidate_cache("recipes")
+        if any(qty.strip() for qty in quantities.values()):
+            self.set_recipe_quantities(name, {ing: qty for ing, qty in quantities.items() if qty.strip()})
+        recipe = self.find_same_recipe(name)
+        if recipe is None:
+            raise RecipeNotFoundError(f"Recette « {name} » introuvable juste après son écriture dans l'onglet Recettes.")
+        return recipe
+
+    def set_recipe_quantities(self, recipe_name: str, quantities: Dict[str, str]) -> Dict[str, Optional[str]]:
+        """Écrit les quantités (« » efface) des ingrédients d'une recette ; renvoie les valeurs précédentes (None : aucune)."""
+        self.invalidate_cache("recipes")  # relecture fraîche de la recette avant d'écrire
+        recipe = next((r for r in self._get_all_recipes() if r.name == recipe_name), None)
+        if recipe is None:
+            raise RecipeNotFoundError(f"Recette « {recipe_name} » introuvable dans le carnet.")
+        missing = [ing for ing in quantities if ing not in recipe.ingredients]
+        if missing:
+            raise RecipeNotFoundError(
+                f"{', '.join(missing)} absent(s) de la recette « {recipe_name} » "
+                f"(ingrédients : {', '.join(recipe.ingredients)})."
+            )
+        ws = self._quantities_sheet(create=True)
+        rows = ws.get_all_values()
+        positions = {
+            row[1].strip(): idx for idx, row in enumerate(rows, start=1)
+            if idx > 1 and len(row) >= 2 and row[0].strip() == recipe_name
+        }
+        previous: Dict[str, Optional[str]] = {}
+        to_delete: List[int] = []
+        to_append: List[List[str]] = []
+        for ingredient, raw in quantities.items():
+            qty = raw.strip()
+            idx = positions.get(ingredient)
+            old = rows[idx - 1][2].strip() if idx and len(rows[idx - 1]) > 2 else ""
+            previous[ingredient] = old or None
+            if idx is None:
+                if qty:
+                    to_append.append([recipe_name, ingredient, qty])
+            elif not qty:
+                to_delete.append(idx)
+            elif qty != old:
+                ws.update(range_name=f"C{idx}:C{idx}", values=[[qty]], value_input_option="RAW")
+        for idx in sorted(to_delete, reverse=True):
+            ws.delete_rows(idx)
+        if to_append:
+            ws.append_rows(to_append, value_input_option="RAW")
+        self.invalidate_cache("recipes")
+        return previous
+
+    def delete_recipe(self, recipe_name: str) -> None:
+        """Supprime la ligne de la recette (onglet « Recettes ») et ses quantités : annulation d'une création."""
+        ws, row_idx, _ = self._fresh_recipe_row(recipe_name, "Recettes")
+        ws.delete_rows(row_idx)
+        quantities = self._quantities_sheet(create=False)
+        if quantities is not None:
+            rows = quantities.get_all_values()
+            for idx in range(len(rows), 1, -1):
+                if rows[idx - 1] and rows[idx - 1][0].strip() == recipe_name:
+                    quantities.delete_rows(idx)
+        self.invalidate_cache("recipes")
+
+    def known_ingredients(self) -> List[str]:
+        """Ingrédients déjà connus (catalogue des rayons et carnet), sans doublon, triés : suggestions du formulaire."""
+        self._get_rayons_map()
+        names: Dict[str, str] = {}
+        for name in [*self._rayon_ingredient_names, *(i for r in self._get_all_recipes() for i in r.ingredients)]:
+            names.setdefault(self._normalize(name), name)
+        return sorted(names.values(), key=str.casefold)
+
     def _get_rayons_map(self) -> Dict[str, str]:
         """Charge le catalogue des rayons en cache mémoire (TTL) pour économiser les quotas d'appels API.
 
@@ -559,12 +705,14 @@ class MealsShoppingConnector(BaseConnector):
             return self._rayons_cache
 
         cache: Dict[str, str] = {}
+        names: List[str] = []
         # 1. Ingredients_Rayons
         try:
             ws_ing = self._spreadsheet.worksheet("Ingredients_Rayons")
             for row in ws_ing.get_all_values()[1:]:
                 if row and row[0].strip():
                     cache[self._normalize(row[0])] = (row[1].strip() if len(row) >= 2 else "") or "Divers"
+                    names.append(row[0].strip())
         except Exception:
             pass
 
@@ -580,6 +728,7 @@ class MealsShoppingConnector(BaseConnector):
             pass
 
         self._rayons_cache = cache
+        self._rayon_ingredient_names = names
         self._rayons_cache_time = now
         return self._rayons_cache
 

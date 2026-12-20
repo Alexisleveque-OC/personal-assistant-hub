@@ -8,12 +8,14 @@ from app.core.agent.tools.meals_models import (
     CheckShoppingItemsArgs,
     ClearBoughtArgs,
     ClearMealArgs,
+    CreateRecipeArgs,
     GetMealPlanArgs,
     GetRecipeArgs,
     ListRecipesArgs,
     GetShoppingListArgs,
     RemoveShoppingItemsArgs,
     SetMealArgs,
+    SetRecipeQuantitiesArgs,
 )
 from app.core.agent.tools.meals_tools import MealsTools
 
@@ -97,6 +99,24 @@ def meals_tool_definitions(tools: MealsTools) -> List[AgentTool]:
             ),
             args_model=AddRecipeIngredientsArgs,
             handler=tools.add_recipe_ingredients,
+        ),
+        AgentTool(
+            name="create_recipe",
+            description=(
+                "Crée une nouvelle recette dans le carnet, seulement sur demande explicite (« crée la recette X avec "
+                "A, B, C »). Quantités facultatives, seulement si dites. Refusée si le nom existe déjà."
+            ),
+            args_model=CreateRecipeArgs,
+            handler=tools.create_recipe,
+        ),
+        AgentTool(
+            name="set_recipe_quantities",
+            description=(
+                "Écrit les quantités d'ingrédients déjà présents dans une recette du carnet (« 200 g de lardons dans "
+                "la tartiflette ») ; quantité vide : effacée."
+            ),
+            args_model=SetRecipeQuantitiesArgs,
+            handler=tools.set_recipe_quantities,
         ),
         AgentTool(
             name="list_recipes",

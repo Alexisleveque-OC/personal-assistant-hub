@@ -1,6 +1,6 @@
 """Modèles Pydantic pour la structure et les données du Google Sheet Repas & Courses."""
 from datetime import date, datetime
-from typing import List, Optional
+from typing import Dict, List, Optional
 from pydantic import BaseModel, Field, field_validator
 
 
@@ -33,6 +33,9 @@ class Recipe(BaseModel):
     is_festive: bool = Field(default=False, description="Indique si la recette provient de 'Recette festive'")
     source_sheet: str = Field(default="Recettes", description="Feuille source ('Recettes' ou 'Recette festive')")
     ingredients: List[str] = Field(default_factory=list, description="Liste des ingrédients requis")
+    quantities: Dict[str, str] = Field(
+        default_factory=dict, description="Quantité par ingrédient (onglet Recettes_Quantites), pour ceux qui en ont une",
+    )
 
 
 class ShoppingItem(BaseModel):
@@ -107,6 +110,8 @@ class MealWeekDay(BaseModel):
     day_label: str = Field(description="Libellé court, ex. « mar. 17 »")
     lunch: Optional[str] = Field(default=None, description="Plat du midi")
     lunch_ingredients: List[str] = Field(default_factory=list, description="Ingrédients du midi (recettes connues)")
+    lunch_quantities: Dict[str, str] = Field(default_factory=dict, description="Quantités connues des ingrédients du midi")
     dinner: Optional[str] = Field(default=None, description="Plat du soir")
     dinner_ingredients: List[str] = Field(default_factory=list, description="Ingrédients du soir (recettes connues)")
+    dinner_quantities: Dict[str, str] = Field(default_factory=dict, description="Quantités connues des ingrédients du soir")
     is_today: bool = Field(default=False, description="Vrai pour le jour courant (heure de Paris)")
