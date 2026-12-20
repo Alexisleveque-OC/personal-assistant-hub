@@ -38,6 +38,8 @@ def _log(intent, parameters=None, session_id="s1", success=True, log_id=1, creat
     ([("set_meal", {"date": "2026-11-10", "moment": "soir", "plat": "Coleslaw", "mode": "ajouter"}, None)],
      "Plat ajouté au repas : Coleslaw"),
     ([("clear_meal", {"date": "2026-11-10", "moment": "midi"}, None)], "Repas retiré du planning"),
+    ([("add_recipe_ingredients", {"recette": "Tartiflette", "ingredients": ["Lardons"]}, None)],
+     "Lardons ajouté à la recette Tartiflette"),
     ([("log_sport_session", {"date": "2026-11-09", "type_seance": "Course", "distance_km": 7.01}, None)],
      "Séance du lundi enregistrée · 7,01 km"),
     ([("log_sport_session", {"date": "2026-11-09", "type_seance": "Course", "distance_km": 10.0}, None)],

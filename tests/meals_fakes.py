@@ -34,11 +34,20 @@ def _cell_text(value: Any) -> str:
     return "" if value is None else str(value)
 
 
+def _column_index(letters: str) -> int:
+    """« A » → 1, « AA » → 27."""
+    index = 0
+    for letter in letters:
+        index = index * 26 + ord(letter) - ord("A") + 1
+    return index
+
+
 class FakeWorksheet:
     def __init__(self, title: str, rows: Iterable[Sequence[Any]], sheet_id: int = 0) -> None:
         self.title = title
         self.id = sheet_id
         self.rows: List[List[str]] = [[_cell_text(v) for v in row] for row in rows]
+        self.col_count = max([26] + [len(row) for row in self.rows])  # colonnes de la grille, comme gspread
 
     def get_all_values(self) -> List[List[str]]:
         return [list(row) for row in self.rows]
@@ -64,6 +73,22 @@ class FakeWorksheet:
             if match is None:
                 raise ValueError(f"Plage non supportée par la doublure : {update['range']!r}")
             self.update_cell(int(match.group(2)), ord(match.group(1)) - ord("A") + 1, update["values"][0][0])
+
+    def update(self, range_name: str, values: List[List[Any]], value_input_option: Optional[str] = None) -> None:
+        """Une ligne de cellules (« E3:G3 ») ; refuse d'écrire hors de la grille, comme l'API Sheets."""
+        match = re.fullmatch(r"([A-Z]+)(\d+):([A-Z]+)(\d+)", range_name)
+        if match is None or match.group(2) != match.group(4) or len(values) != 1:
+            raise ValueError(f"Plage non supportée par la doublure : {range_name!r}")
+        first, last = _column_index(match.group(1)), _column_index(match.group(3))
+        if last > self.col_count:
+            raise ValueError(f"Plage {range_name} hors de la grille ({self.col_count} colonnes) : add_cols d'abord.")
+        if len(values[0]) != last - first + 1:
+            raise ValueError(f"{len(values[0])} valeurs pour la plage {range_name}")
+        for offset, value in enumerate(values[0]):
+            self.update_cell(int(match.group(2)), first + offset, value)
+
+    def add_cols(self, count: int) -> None:
+        self.col_count += count
 
     def delete_rows(self, index: int) -> None:
         del self.rows[index - 1]
@@ -166,3 +191,11 @@ def planned_meals(sheet: FakeSpreadsheet) -> Dict[str, Tuple[str, str]]:
             for row in ws.rows[1:]:
                 meals[row[0]] = (row[2], row[3])
     return meals
+
+
+def recipe_row(sheet: FakeSpreadsheet, name: str, tab: str = "Recettes") -> List[str]:
+    """Ingrédients (colonnes E et suivantes, non vides) de la recette `name`."""
+    for row in sheet.worksheet(tab).rows[1:]:
+        if row and row[0] == name:
+            return [cell for cell in row[4:] if cell]
+    raise LookupError(f"Recette « {name} » absente de l'onglet {tab}")

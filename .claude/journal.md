@@ -19,6 +19,7 @@
 - Actions GitHub sur Node 20 (déprécié) : à mettre à jour.
 
 ## À faire
+- [ ] PR « ajouter un ingrédient à une recette » : merge, gestes de la PR sur le téléphone.
 - [ ] Cloud Run : vérifier que le tag `pr-2` (révision 00088) est supprimé (son adresse démarrerait une seconde instance sur la même base Litestream). Proposé à Alexis, pas fait : étape `update-traffic --to-latest` dans `deploy.yml`.
 - [ ] PR #8 (expert Claude seulement sur « approfondis », outils sport/recettes de l'expert, courses, carnet de démo) : merge, gestes de la PR ; relancer le workflow « Évaluation démo vidéo ».
 - [ ] Démo CV : après merge, lancer le workflow « Évaluation démo vidéo » (10 passages) et reporter les taux dans `ROADMAP.md` ; si repas ou sport (Gemini) ne sont pas à 10/10, corriger le tour fautif ; répéter les gestes de la PR sur le téléphone avant de filmer.
@@ -31,6 +32,11 @@
 - [ ] Mettre à jour les actions GitHub (Node 20 déprécié).
 
 ## Historique des sessions
+### 2026-12-20 14:00 — Ajouter un ingrédient à une recette du carnet
+- Fait : outil agent `add_recipe_ingredients` (recette du carnet retrouvée avec tolérance, ingrédients écrits à la suite du dernier dans l'onglet source, grille élargie si besoin, doublons ignorés, cache recettes invalidé) ; annulation (`RecipeIngredientsAddedUndo`, vide les cellules écrites) ; libellé « Dernières actions » ; règle du prompt (« à la recette » = carnet, pas courses). Test d'entretien d'embauche rendu indépendant du jour (échouait le dimanche sur `main`).
+- Décisions (agent) : recette absente du carnet → refus, pas de création ; nom nettoyé comme un article de courses (« des lardons » → « Lardons ») ; outil non donné à l'expert Claude (tokens). Prod vérifiée en mode agent (journal).
+- Fichiers touchés : `app/connectors/sheets/meals_connector.py`, `app/core/agent/tools/meals_{models,tools,registry}.py`, `app/core/agent/{undo,prompt}.py`, `app/core/home/recent_actions.py`, tests.
+- Suite : merge, gestes de la PR.
 ### 2026-12-18 09:00 — Expert Claude en dernier recours (retours d'Alexis sur la PR #8)
 - Fait : Gemini n'a plus `demander_expert` et un échec de Gemini ne passe plus à Claude ; « approfondis » reconnu sans LLM (`app/core/expert/deepen.py`) ; limite Gemini à 5 appels (au lieu de 6 proposés). Carnet de démo : série de 12 semaines coupée (le test de la démo échouait sur `main` le vendredi 18/12, « Les 12 Travaux » en plus de « Star du Tournage »).
 - Décisions (Alexis) : Claude seulement quand on le demande (« approfondis » ou lien), jamais à l'initiative de Gemini ; copier une séance etc. = Gemini. Attention au quota de 15 requêtes/min de Gemini 3.5 Flash Lite (pic mesuré : 4/15). (Agent) la réponse à une question de l'expert lui revient encore 10 min ; outils de l'expert gardés (sport, recettes).

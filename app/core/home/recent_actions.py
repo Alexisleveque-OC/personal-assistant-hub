@@ -114,6 +114,7 @@ _TOOL_LABELS: Dict[str, Callable[[Dict[str, Any]], Optional[str]]] = {
         ("Plat ajouté au repas" if a.get("mode") == "ajouter" else "Repas prévu") + (f" : {a['plat']}" if a.get("plat") else "")
     ),
     "clear_meal": lambda a: "Repas retiré du planning",
+    "add_recipe_ingredients": lambda a: _items_label(a.get("ingredients", []), "ajouté", f"à la recette {a.get('recette', '')}"),
     "log_sport_session": lambda a: _session_label(a.get("date"), "enregistrée", a.get("distance_km")),
     "plan_sport_session": lambda a: _session_label(a.get("date"), "planifiée"),
     "update_sport_session": lambda a: "Séance modifiée",

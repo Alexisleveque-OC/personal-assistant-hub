@@ -3,6 +3,7 @@ from typing import List
 
 from app.core.agent.tool_registry import AgentTool
 from app.core.agent.tools.meals_models import (
+    AddRecipeIngredientsArgs,
     AddShoppingItemsArgs,
     CheckShoppingItemsArgs,
     ClearBoughtArgs,
@@ -87,6 +88,15 @@ def meals_tool_definitions(tools: MealsTools) -> List[AgentTool]:
             ),
             args_model=GetRecipeArgs,
             handler=tools.get_recipe,
+        ),
+        AgentTool(
+            name="add_recipe_ingredients",
+            description=(
+                "Ajoute des ingrédients à une recette existante du carnet (« ajoute des lardons à la recette de la "
+                "tartiflette »). Modifie le carnet, pas la liste de courses ; les ingrédients déjà présents sont ignorés."
+            ),
+            args_model=AddRecipeIngredientsArgs,
+            handler=tools.add_recipe_ingredients,
         ),
         AgentTool(
             name="list_recipes",

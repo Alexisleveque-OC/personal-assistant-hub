@@ -68,6 +68,13 @@ class GetRecipeArgs(StrictArgs):
     nom: str = Field(min_length=1, pattern=r"\S", description="Nom de la recette.")
 
 
+class AddRecipeIngredientsArgs(StrictArgs):
+    recette: str = Field(min_length=1, pattern=r"\S", description="Recette du carnet à compléter.")
+    ingredients: List[str] = Field(
+        min_length=1, max_length=20, description="Ingrédients à ajouter à la recette, en français, un par élément.",
+    )
+
+
 class ListRecipesArgs(StrictArgs):
     """Aucun paramètre : tout le carnet de recettes."""
 
@@ -139,6 +146,14 @@ class RayonLearnedUndo(BaseModel):
     rayon: str
 
 
+class RecipeIngredientsAddedUndo(BaseModel):
+    """Ingrédients écrits à la suite de la recette : l'annulation vide leurs cellules."""
+    kind: Literal["recipe_ingredients_added"] = "recipe_ingredients_added"
+    recipe: str
+    source_sheet: str
+    ingredients: List[str]
+
+
 class MealUndo(BaseModel):
     kind: Literal["meal_set"] = "meal_set"
     date: dt_date
@@ -183,3 +198,11 @@ class MealSet(BaseModel):
     precedent: Optional[str] = None
     recette_connue: bool
     undos: List[MealUndo]
+
+
+class RecipeIngredientsAdded(BaseModel):
+    recette: str = Field(description="Nom de la recette dans le carnet.")
+    ajoutes: List[str]
+    deja_presents: List[str] = Field(description="Ingrédients déjà dans la recette : rien n'a été écrit pour eux.")
+    ingredients: List[str] = Field(description="Ingrédients de la recette après l'ajout.")
+    undos: List[RecipeIngredientsAddedUndo]
