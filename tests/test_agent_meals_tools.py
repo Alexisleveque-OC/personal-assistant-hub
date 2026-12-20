@@ -237,7 +237,9 @@ async def test_recipe_ingredients(registry):
     found = await _call(registry, "get_recipe", nom="risotto quinoa")
     missing = await _call(registry, "get_recipe", nom="blanquette")
 
-    assert found.response == {"nom": "Risotto de quinoa", "ingredients": ["Quinoa", "Courgette", "Bouillon", "Parmesan"]}
+    assert found.response == {
+        "nom": "Risotto de quinoa", "ingredients": ["Quinoa", "Courgette", "Bouillon", "Parmesan"], "quantites": {},
+    }
     assert "blanquette" in missing.error
 
 

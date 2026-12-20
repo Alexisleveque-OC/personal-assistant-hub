@@ -22,6 +22,7 @@ from app.routers.interact import (
 )
 from app.routers.mobile import router as mobile_router, mobile_interact
 from app.routers.meals import router as meals_router
+from app.routers.recipes import router as recipes_router
 from app.routers.sport import router as sport_router
 from app.routers.sport_screenshot import router as sport_screenshot_router
 from app.routers.strava import router as strava_router
@@ -134,6 +135,7 @@ app.include_router(system_router)
 app.include_router(interact_router)
 app.include_router(mobile_router)
 app.include_router(meals_router)
+app.include_router(recipes_router)
 app.include_router(tasks_router)
 app.include_router(budget_router)
 app.include_router(budget_swile_router)

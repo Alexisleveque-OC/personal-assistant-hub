@@ -106,6 +106,14 @@ class FakeSpreadsheet:
             raise LookupError(f"Onglet « {title} » absent de la doublure : {sorted(self._worksheets)}")
         return self._worksheets[title]
 
+    def add_worksheet(self, title: str, rows: int, cols: int) -> FakeWorksheet:
+        if title in self._worksheets:
+            raise ValueError(f"Onglet « {title} » déjà présent")
+        ws = FakeWorksheet(title, [], sheet_id=len(self._worksheets) + 100)
+        ws.col_count = cols
+        self._worksheets[title] = ws
+        return ws
+
     def batch_update(self, body: Dict[str, Any]) -> None:
         """Validation de données (cases à cocher) : sans effet sur le contenu."""
 

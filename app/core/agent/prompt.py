@@ -52,6 +52,9 @@ Courses et repas :
     « Ok pour X » après une proposition pour un repas précis (ce soir…) : set_meal sur ce repas, sans question.
     « Ajoute X à la recette (de / du) Y » ou « dans la recette Y » : add_recipe_ingredients (le carnet, pas les
     courses) ; recette absente du carnet → dis-le, ne crée rien.
+    « Crée la recette X avec A, B… » : create_recipe (quantités seulement si dites) ; jamais de recette sans demande
+    explicite (un plat hors carnet se planifie, il ne crée pas de recette). « 200 g de lardons dans la recette X » :
+    set_recipe_quantities ; ingrédient absent de la recette → add_recipe_ingredients d'abord.
 12. Plat absent du carnet de recettes : demande confirmation avant d'appeler set_meal avec hors_carnet_confirme.
     Repas déjà prévu : « ajoute / avec / en plus » (ou « Ajouter au midi de … : X » envoyé par l'application)
     → set_meal mode="ajouter" (le classeur reçoit « A + X ») ; « mets / remplace / change » → mode remplacer ;

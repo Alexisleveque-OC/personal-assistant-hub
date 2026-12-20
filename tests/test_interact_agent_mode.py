@@ -456,3 +456,23 @@ def test_ingredient_added_to_a_recipe_by_the_agent_then_undone(db, agent_mode, m
 
     assert "Lardons" in undone["spoken_response"]
     assert recipe_row(meals_sheet, "Gratin de courgettes") == ["Courgette", "Crème fraîche", "Gruyère"]
+
+
+def test_recipe_created_by_voice_goes_to_the_agent_then_undone(db, agent_mode, meals_sheet):
+    from tests.meals_fakes import recipe_row
+
+    llm = ScriptedLLM([
+        call_turn({"name": "create_recipe", "args": {
+            "nom": "Tartiflette", "ingredients": [{"nom": "reblochon"}, {"nom": "lardons", "quantite": "200 g"}]}}),
+        text_turn("J'ai créé la recette Tartiflette."),
+    ])
+    set_agent_llm(llm)
+
+    body = _ask("Crée une recette de tartiflette avec du reblochon et 200 g de lardons", session_id="recipe-create")
+
+    assert body["intent"]["intent"] == "agent"
+    assert recipe_row(meals_sheet, "Tartiflette") == ["Reblochon", "Lardons"]
+
+    _ask("annule ça", session_id="recipe-create")
+
+    assert "Tartiflette" not in [row[0] for row in meals_sheet.worksheet("Recettes").rows]

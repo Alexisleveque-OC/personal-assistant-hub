@@ -40,6 +40,8 @@ def _log(intent, parameters=None, session_id="s1", success=True, log_id=1, creat
     ([("clear_meal", {"date": "2026-11-10", "moment": "midi"}, None)], "Repas retiré du planning"),
     ([("add_recipe_ingredients", {"recette": "Tartiflette", "ingredients": ["Lardons"]}, None)],
      "Lardons ajouté à la recette Tartiflette"),
+    ([("create_recipe", {"nom": "Tartiflette", "ingredients": [{"nom": "Reblochon"}]}, None)], "Recette créée : Tartiflette"),
+    ([("set_recipe_quantities", {"recette": "Lasagnes", "quantites": []}, None)], "Quantités modifiées : Lasagnes"),
     ([("log_sport_session", {"date": "2026-11-09", "type_seance": "Course", "distance_km": 7.01}, None)],
      "Séance du lundi enregistrée · 7,01 km"),
     ([("log_sport_session", {"date": "2026-11-09", "type_seance": "Course", "distance_km": 10.0}, None)],
@@ -160,3 +162,13 @@ def test_a_malformed_journal_entry_is_skipped_with_a_warning_instead_of_breaking
 
     assert [i.id for i in items] == [1]
     assert "journal n°2" in caplog.text
+
+
+@pytest.mark.parametrize("form, label", [
+    ({"mode": "creation", "nom": "Tartiflette"}, "Recette créée : Tartiflette"),
+    ({"mode": "modification", "nom": "Lasagnes"}, "Recette modifiée : Lasagnes"),
+])
+def test_recipe_form_becomes_a_short_label(form, label):
+    from app.core.home.recent_actions import RECIPE_FORM_INTENT
+
+    assert action_label(_log(RECIPE_FORM_INTENT, {"form": form})) == label

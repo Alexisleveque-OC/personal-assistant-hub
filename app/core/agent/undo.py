@@ -16,7 +16,9 @@ from app.core.agent.tools.budget_tools import BudgetTools
 from app.core.agent.tools.meals_models import (
     MealUndo,
     RayonLearnedUndo,
+    RecipeCreatedUndo,
     RecipeIngredientsAddedUndo,
+    RecipeQuantitiesUndo,
     ShoppingAddedUndo,
     ShoppingCheckedUndo,
     ShoppingRemovedUndo,
@@ -38,13 +40,14 @@ class NoteUndo(BaseModel):
 AgentUndo = Annotated[
     Union[
         UndoSnapshot, NoteUndo, ShoppingAddedUndo, ShoppingCheckedUndo, ShoppingRemovedUndo, MealUndo, RayonLearnedUndo,
-        RecipeIngredientsAddedUndo, TaskAddedUndo, TaskCompletedUndo, BudgetEntryAddedUndo, BudgetCategoryChangedUndo, InstallmentAddedUndo,
+        RecipeIngredientsAddedUndo, RecipeCreatedUndo, RecipeQuantitiesUndo, TaskAddedUndo, TaskCompletedUndo, BudgetEntryAddedUndo, BudgetCategoryChangedUndo, InstallmentAddedUndo,
         SplitDeclaredUndo, SwileImportUndo, BudgetAliasLearnedUndo,
     ],
     Field(discriminator="kind"),
 ]
 _MEALS_UNDOS = (
     ShoppingAddedUndo, ShoppingCheckedUndo, ShoppingRemovedUndo, MealUndo, RayonLearnedUndo, RecipeIngredientsAddedUndo,
+    RecipeCreatedUndo, RecipeQuantitiesUndo,
 )
 _TASKS_UNDOS = (TaskAddedUndo, TaskCompletedUndo)
 _BUDGET_ENTRY_UNDOS = (BudgetEntryAddedUndo, BudgetCategoryChangedUndo)

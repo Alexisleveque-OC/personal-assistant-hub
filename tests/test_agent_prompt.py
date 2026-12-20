@@ -85,3 +85,9 @@ def test_prompt_tells_completing_a_recipe_apart_from_shopping():
     rules = build_system_prompt(date(2026, 12, 20), []).split("Aujourd'hui :")[0]
     # « Ajoute des lardons à la recette de la tartiflette » : le carnet, pas la liste de courses
     assert "add_recipe_ingredients" in rules and "à la recette" in rules
+
+
+def test_prompt_creates_a_recipe_only_when_asked():
+    rules = build_system_prompt(date(2026, 12, 20), []).split("Aujourd'hui :")[0]
+    assert "create_recipe" in rules and "set_recipe_quantities" in rules
+    assert "jamais de recette sans demande" in rules
