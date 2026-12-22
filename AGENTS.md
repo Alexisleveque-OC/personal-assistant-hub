@@ -124,7 +124,7 @@ Dès que le contexte sature (avertissement, résumé automatique, perte de déta
 * Lancer la suite complète (`.venv/bin/pytest -q`, rapide) avant chaque commit ; 100 % vert obligatoire.
 * Après le push, vérifier que la CI GitHub Actions de la PR passe. Si elle échoue, corriger avant de déclarer la PR prête.
 * Les tests E2E navigateur (Playwright/Chromium) peuvent être ignorés en session cloud faute de Chromium : la CI de la PR les exécute, c'est elle qui fait foi.
-* Si l'étape touche le LLM, une validation réelle ciblée est faite quand les clés sont disponibles (PC) ; sinon, en session cloud, elle va dans « À vérifier en prod ».
+* Si l'étape touche le LLM, une validation réelle ciblée est faite quand les clés sont disponibles (PC) ; sinon, en session cloud, lancer le workflow « Évaluation » sur la branche (vrai Gemini, données simulées : `gh api -X POST repos/Alexisleveque-OC/personal-assistant-hub/actions/workflows/eval-demo.yml/dispatches -f ref=<branche> -f 'inputs[suite]=fiabilite' -f 'inputs[runs]=3'`), après avoir ajouté le cas livré à `tests/reliability_scenarios.py`. « À vérifier en prod » se limite à un test final court.
 * Si une validation n'a pas pu être faite (ex : comportement qui dépend des vraies API Google, rendu mobile), le dire explicitement dans la PR, section « À vérifier en prod », avec les gestes précis à faire sur le téléphone.
 
 ---

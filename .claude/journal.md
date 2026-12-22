@@ -18,19 +18,25 @@
 - Actions GitHub sur Node 20 (déprécié) : à mettre à jour.
 
 ## À faire
-- [ ] PR « Otis fiable, étape 1 » : merge, gestes de la PR ; relire `claim_check` dans le journal de prod après une ou deux semaines.
+- [ ] PR « question du rayon » (étape 2) : merge, test final de la PR.
+- [ ] Otis fiable, étape 1 (PR #12 mergée le 22/12) : relire `claim_check` dans le journal de prod après une ou deux semaines.
 - [ ] PR #11 « barre de saisie » (mergée le 22/12) : gestes de la PR sur le téléphone.
 - [ ] PR « créer une recette » (formulaire + voix + quantités) : merge, gestes de la PR sur le téléphone ; vérifier que l'onglet `Recettes_Quantites` créé ne gêne pas les formules du classeur.
 - [ ] Cloud Run : vérifier que le tag `pr-2` (révision 00088) est supprimé (son adresse démarrerait une seconde instance sur la même base Litestream). Proposé à Alexis, pas fait : étape `update-traffic --to-latest` dans `deploy.yml`.
 - [ ] PR #8 (expert Claude seulement sur « approfondis », outils sport/recettes de l'expert, courses, carnet de démo) : merge, gestes de la PR ; relancer le workflow « Évaluation démo vidéo ».
 - [ ] Démo CV : après merge, lancer le workflow « Évaluation démo vidéo » (10 passages) et reporter les taux dans `ROADMAP.md` ; si repas ou sport (Gemini) ne sont pas à 10/10, corriger le tour fautif ; répéter les gestes de la PR sur le téléphone avant de filmer.
 - [ ] Notifications push au déblocage d'un trophée (l'annonce orale et le toast existent depuis la démo) ; rendre le système de trophées plus clair.
-- [ ] Fiabiliser la compréhension des commandes : (étape 1 faite le 22/12 : actions annoncées à tort) ; une question de rayon en attente capte une phrase sans rapport ; planning hebdo qui ne respecte pas un jour impossible.
+- [ ] Fiabiliser la compréhension des commandes : (étape 1 faite le 22/12 : actions annoncées à tort), étape 2 : question du rayon et semaine visée par le planning) ; planning hebdo lent (40 à 60 s, appels du coach) ; « non, je voulais… » après une tâche ratée laisse la tâche.
 - [ ] Vérifier que les retours « Journal & feedback » s'enregistrent en prod (aucun lu le 17/12).
 - [ ] Refonte UX/UI mobile (navigation pénible), sans look « premium IA ».
 - [ ] Mettre à jour les actions GitHub (Node 20 déprécié).
 
 ## Historique des sessions
+### 2026-12-22 20:00 — Fiabilité d'Otis, étape 2 : question du rayon ; évaluation contre le vrai Gemini
+- Fait : une phrase sans rapport est traitée, puis la question du rayon est reposée une fois (2e fois ignorée : article ajouté sans rayon, comme avant) ; correction (« non, j'ai dit… ») → l'article mal compris n'est plus ajouté ; la question attend si Otis en pose une autre. Suite `fiabilite` (7 scénarios, `tests/reliability_scenarios.py`) jouée par le workflow « Évaluation », lançable depuis une session cloud.
+- Trouvé par cette suite : « la semaine prochaine » planifiait la semaine en cours (numéro de semaine laissé à Gemini) → calculée par l'application.
+- Décisions : (Alexis) l'agent teste lui-même, Alexis fait seulement un test final ; (agent) par le vrai Gemini sur données simulées, sans accès en écriture à la prod.
+- Suite : lenteur du planning hebdo ; annulation d'une tâche mal comprise.
 ### 2026-12-22 17:30 — Fiabilité d'Otis, étape 1 : actions annoncées sans être faites
 - Constat (137 tours d'agent du journal de prod) : confirmations imitées du tour précédent sans appel d'outil ; action faite puis niée ; tâche datée d'un an trop tôt et annoncée comme réussie ; plan de la semaine annoncé d'après la proposition du coach, pas d'après les séances créées.
 - Fait : `action_claims.py` (annonce sans modification réussie → Gemini reprend une fois, sinon démenti à l'oral ; `claim_check` journalisé) ; `action_trace.py` (actions réelles des 5 derniers échanges dans la consigne, restaurées après redémarrage) ; `add_task` de l'agent refuse une échéance passée ; confirmation d'une tâche rédigée par l'application (bon jour) ; `plan_weekly_training` renvoie `a_annoncer` (séances créées / non créées). Test E2E « démarrage à froid » stabilisé (lisait la bulle avant l'affichage).
