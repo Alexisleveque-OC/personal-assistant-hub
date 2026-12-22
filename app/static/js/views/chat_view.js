@@ -1,4 +1,5 @@
 // Vue Assistant Conversationnel / Chat & Vocal avec Persistance 20 Messages
+import { setComposerText } from "../composer.js";
 import { speak, cancelSpeaking } from "../tts.js";
 import { initTtsStop } from "../tts_stop.js";
 import { canDeepen, DEEPEN_QUERY, deepenContext } from "../expert_reply.js";
@@ -506,7 +507,7 @@ export function initChatView() {
       e.preventDefault();
       const val = queryInput.value.trim();
       if (val) {
-        queryInput.value = "";
+        setComposerText("");
         // Feuille Tâches : date (et heure) choisies au calendrier jointes en clair au message.
         const due = state.uiContext === "taches" ? state.composerDue : null;
         sendInteraction(withDue(val, due));

@@ -15,6 +15,7 @@ import { initSettingsView } from "./js/views/settings_view.js";
 import { initOfflineSync, syncOutbox } from "./js/offline_outbox.js";
 import { sectionForAction } from "./js/ui_shell.js";
 import { initShell } from "./js/app_shell.js";
+import { initComposer } from "./js/composer.js";
 import { initHandsFreeSwitch } from "./js/hands_free.js";
 import { registerServiceWorker } from "./js/sw_register.js";
 
@@ -63,6 +64,7 @@ document.addEventListener("DOMContentLoaded", () => {
   );
 
   // 7. Initialisation des Vues Métier
+  initComposer();
   initChatView();
   initSecondBrainView();
   initShoppingView();
