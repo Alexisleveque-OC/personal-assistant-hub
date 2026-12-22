@@ -45,7 +45,7 @@ def test_prompt_has_no_screen_line_from_home_or_an_unknown_screen(ui_context):
 @pytest.mark.asyncio
 async def test_agent_run_puts_the_open_screen_in_the_system_instruction(isolate_sqlite_database):
     tools = SportTools(SqlSportConnector(db_manager=isolate_sqlite_database), today=lambda: TODAY)
-    llm = ScriptedLLM([text_turn("C'est noté.")])
+    llm = ScriptedLLM([text_turn("D'accord.")])
     service = AgentService(llm=llm, registry=build_sport_registry(tools), sport_tools=tools)
 
     await service.run("le vélo de Manon", ui_context="second_cerveau")

@@ -1,4 +1,6 @@
 """Câblage de Google Tasks (Phase 8, étape 3) : connecteur construit depuis les réglages, outil branché dans /interact."""
+from datetime import timedelta
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -7,6 +9,7 @@ from app.connectors.google_oauth import GoogleOAuthNotConfiguredError
 from app.connectors.sqlite.sport_connector import SqlSportConnector
 from app.connectors.tasks.tasks_connector import TasksConnector
 from app.core.agent.factory import set_agent_llm
+from app.core.clock import paris_today
 from app.core.dependencies import (
     get_tasks_connector,
     get_tasks_connector_error,
@@ -75,17 +78,17 @@ def test_remind_me_adds_a_google_task_that_undo_removes(isolate_sqlite_database,
     monkeypatch.setattr(settings, "nlu_mode", "agent")
     set_sport_connector(SqlSportConnector(db_manager=isolate_sqlite_database))
     store = FakeWritableTasks()
+    tomorrow = (paris_today() + timedelta(days=1)).isoformat()
     set_tasks_connector(store)
     set_agent_llm(ScriptedLLM([
-        call_turn({"name": "add_task", "args": {"titre": "Appeler la banque", "echeance": "2026-11-04"}}),
-        text_turn("C'est ajouté à tes tâches pour demain."),
+        call_turn({"name": "add_task", "args": {"titre": "Appeler la banque", "echeance": tomorrow}}),
     ]))
     client = TestClient(app)
     try:
         resp = client.post("/api/v1/interact", json={"query": "Rappelle-moi d'appeler la banque demain, c'est urgent", "session_id": "tasks-add"})
         assert resp.status_code == 200, resp.text
-        assert resp.json()["spoken_response"] == "C'est ajouté à tes tâches pour demain."
-        assert [(t.titre, str(t.echeance)) for t in store.list_open_tasks()] == [("Appeler la banque", "2026-11-04")]
+        assert resp.json()["spoken_response"].startswith("J'ai ajouté la tâche « Appeler la banque » pour le ")
+        assert [(t.titre, str(t.echeance)) for t in store.list_open_tasks()] == [("Appeler la banque", tomorrow)]
 
         undo = client.post("/api/v1/interact", json={"query": "annule ça", "session_id": "tasks-add"})
         assert undo.status_code == 200, undo.text

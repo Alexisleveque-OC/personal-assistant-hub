@@ -1,7 +1,7 @@
 """Réponse directe après une modification simple : évite le 2e appel Gemini (≈ moitié de la latence d'un tour).
 
 Décision du 27/10/2026 : séance modifiée, enregistrée ou planifiée ; articles ajoutés, cochés ou retirés ; note
-enregistrée. Gemini garde la main pour tout le reste : lectures, plan de la semaine, repas, erreurs, rayon à
+enregistrée ; tâche ajoutée (22/12 : Gemini se trompait de jour en la confirmant). Gemini garde la main pour tout le reste : lectures, plan de la semaine, repas, erreurs, rayon à
 demander, et demandes composées (une 2e action enchaînée serait perdue si la boucle s'arrêtait).
 """
 import re
@@ -9,6 +9,7 @@ from datetime import date
 from typing import Any, Callable, Dict, List, Optional, Sequence
 
 from app.core.agent.tool_registry import ToolExecution
+from app.core.clock import paris_today
 
 _COMPOSITE_WORDS = re.compile(r"\b(?:et|puis|aussi|ensuite)\b", re.IGNORECASE)
 
@@ -130,6 +131,32 @@ def _note(execution: ToolExecution) -> Optional[str]:
     return f"C'est noté dans tes {label}." if label else None
 
 
+def _hour(value: str) -> str:
+    hours, minutes = value.split(":")
+    return f"{int(hours)} h{'' if minutes == '00' else f' {minutes}'}"
+
+
+def _reminder(minutes: int) -> str:
+    if minutes == 1440:
+        return "la veille"
+    if minutes % 1440 == 0:
+        return f"{minutes // 1440} jours avant"
+    return f"{minutes // 60} h avant" if minutes % 60 == 0 else f"{minutes} min avant"
+
+
+def _task_added(execution: ToolExecution) -> str:
+    task = execution.response["tache"]
+    text = f"J'ai ajouté la tâche « {task['titre']} »"
+    if task.get("echeance"):
+        due = date.fromisoformat(task["echeance"])
+        text += f" pour le {task['jour']} {due.strftime('%d/%m' if due.year == paris_today().year else '%d/%m/%Y')}"
+    if task.get("heure"):
+        text += f" à {_hour(task['heure'])}, dans ton agenda aussi"
+    if task.get("rappel_minutes_avant"):
+        text += f", avec un rappel {_reminder(task['rappel_minutes_avant'])}"
+    return f"{text}."
+
+
 _BUILDERS: Dict[str, Callable[[ToolExecution], Optional[str]]] = {
     "update_sport_session": _updated,
     "log_sport_session": _logged,
@@ -138,4 +165,5 @@ _BUILDERS: Dict[str, Callable[[ToolExecution], Optional[str]]] = {
     "check_shopping_items": _checked,
     "remove_shopping_items": _removed,
     "save_note": _note,
+    "add_task": _task_added,
 }

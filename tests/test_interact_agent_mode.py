@@ -348,7 +348,7 @@ def test_pwa_phrases_stay_on_the_fast_lane(db, agent_mode, meals_sheet):
 def test_short_answer_to_an_agent_question_goes_back_to_the_agent(db, agent_mode, meals_sheet):
     llm = ScriptedLLM([
         text_turn("La raclette n'est pas dans ton carnet de recettes. Je la planifie quand même demain soir ?"),
-        text_turn("C'est planifié."),
+        text_turn("Bonne raclette !"),
     ])
     set_agent_llm(llm)
 
@@ -360,7 +360,7 @@ def test_short_answer_to_an_agent_question_goes_back_to_the_agent(db, agent_mode
 
 
 def test_small_talk_without_pending_agent_question_stays_local(db, agent_mode, meals_sheet):
-    set_agent_llm(ScriptedLLM([text_turn("J'ai retiré le pain.")]))
+    set_agent_llm(ScriptedLLM([text_turn("Je ne trouve pas le pain.")]))
 
     _ask("Enlève le pain de la liste de courses", session_id="meals-thanks")
     body = _ask("Merci", session_id="meals-thanks")
@@ -476,3 +476,24 @@ def test_recipe_created_by_voice_goes_to_the_agent_then_undone(db, agent_mode, m
     _ask("annule ça", session_id="recipe-create")
 
     assert "Tartiflette" not in [row[0] for row in meals_sheet.worksheet("Recettes").rows]
+
+
+def test_invented_confirmation_never_reaches_the_user_and_next_turn_knows_the_truth(db, agent_mode):
+    """Flux complet (journal de prod) : confirmation imitée sans outil → reprise → action faite, tracée, rappelée."""
+    day = (date.today() + timedelta(days=2)).isoformat()
+    llm = ScriptedLLM([
+        text_turn("C'est mis à jour : séance de 5 kilomètres."),
+        call_turn({"name": "plan_sport_session", "args": {"date": day, "type_seance": "EF", "distance_km": 5}}),
+        text_turn("Oui, ta séance est au carnet."),
+    ])
+    set_agent_llm(llm)
+
+    body = _ask("Programme-moi une séance de 5 km après-demain", session_id="claims")
+    assert body["spoken_response"].startswith("C'est planifié : footing le ")
+    assert body["data"]["claim_check"] == "corrigee"
+    assert [s["distance_km"] for s in db.get_sport_sessions() if s["date"] == day] == [5]
+    assert json.loads(_last_log(db)["parameters"])["claim_check"] == "corrigee"
+
+    get_session_manager().clear_all()  # redémarrage du serveur : la trace revient du journal
+    _ask("Programme de la semaine de sport, ma séance est bien notée ?", session_id="claims")
+    assert "→ plan_sport_session" in llm.requests[-1]["system_instruction"]

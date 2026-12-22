@@ -24,6 +24,7 @@ class CascadeReply(BaseModel):
     executions: List[ToolExecution]
     llm_calls: List[LLMCall] = []
     fast_reply: bool = False
+    claim_check: Optional[Literal["corrigee", "signalee"]] = None
     level: Literal["agent", "expert"] = "agent"
     escalation_reason: Optional[str] = None
     expert_usages: List[ExpertUsage] = []
@@ -63,6 +64,7 @@ class CascadeService:
         if reply.escalation is None:
             return CascadeReply(
                 text=reply.text, executions=reply.executions, llm_calls=reply.llm_calls, fast_reply=reply.fast_reply,
+                claim_check=reply.claim_check,
             )
         return await self._expert(
             query, history, ui_context, ui_session_id, "demande", handover=reply.escalation,

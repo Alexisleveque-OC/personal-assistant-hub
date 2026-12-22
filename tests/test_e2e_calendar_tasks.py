@@ -126,7 +126,6 @@ def test_week_overview_then_voice_task_then_pwa_tab_then_undo(env):
         text_turn("Demain dentiste à 9 h 30, et la cantine est en retard."),
         # 2. Tâche dictée : écrite dans Google Tasks avec son échéance.
         call_turn({"name": "add_task", "args": {"titre": "Envoyer les documents", "echeance": friday_like.isoformat()}}),
-        text_turn("C'est ajouté à tes tâches."),
     ])
     set_agent_llm(llm)
     client = TestClient(app)
@@ -138,7 +137,8 @@ def test_week_overview_then_voice_task_then_pwa_tab_then_undo(env):
     assert "'en_retard': True" in tool_results
 
     # 2. Ajout à la voix : vraie requête POST Google, échéance au format jour seul
-    assert _ask(client, "Rappelle-moi d'envoyer les documents dans trois jours") == "C'est ajouté à tes tâches."
+    reply = _ask(client, "Rappelle-moi d'envoyer les documents dans trois jours")
+    assert reply.startswith("J'ai ajouté la tâche « Envoyer les documents » pour le ")
     created = google.tasks["new1"]
     assert (created["title"], created["due"]) == ("Envoyer les documents", f"{friday_like.isoformat()}T00:00:00.000Z")
 

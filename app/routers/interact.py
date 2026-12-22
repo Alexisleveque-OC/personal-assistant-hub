@@ -35,6 +35,7 @@ from app.handlers.second_brain_handler import handle_second_brain_intent
 from app.handlers.teach_handler import handle_teach_intent
 from app.handlers.undo_handler import handle_undo_intent
 from app.handlers.assistant_handler import handle_assistant_intent
+from app.core.agent.action_trace import turn_actions
 from app.handlers.agent_handler import handle_agent_turn, handle_agent_undo, routes_to_agent, routes_to_agent_undo
 from app.handlers.rayon_question_handler import handle_rayon_reply, is_idle_reply
 from app.handlers.meal_follow_up import parse_meal_follow_up, remember_meal_question
@@ -275,6 +276,7 @@ async def interact(
         session_id=session_id,
         user_text=request.query,
         assistant_text=spoken,
+        actions=turn_actions(data),
         extra_context=session_ctx,
     )
 

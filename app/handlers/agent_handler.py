@@ -106,7 +106,7 @@ async def handle_agent_turn(
 
     `expert_detailed` : lien « Approfondir » de la PWA, l'expert donne une réponse détaillée."""
     history = [
-        ConversationTurn(role=h["role"], text=h["text"])
+        ConversationTurn(role=h["role"], text=h["text"], actions=h.get("actions"))
         for h in session_ctx.get("history", [])
         if h.get("role") in ("user", "assistant") and h.get("text")
     ]
@@ -154,6 +154,8 @@ async def handle_agent_turn(
     spoken, data = reply.text, _response_data(reply.executions, batch_id)
     _add_latency_details(data, reply.llm_calls, reply.fast_reply)
     _add_level_details(data, reply, session_id, service.expert_disabled)
+    if reply.claim_check:
+        data["claim_check"] = reply.claim_check  # suivi en prod des actions annoncées à tort
     if meals_tools.unknown_articles:
         # Article au rayon inconnu : la question est posée par l'application, la réponse traitée sans LLM.
         question = await ask_rayon_question(meals_tools.unknown_articles, session_ctx, meals_connector)

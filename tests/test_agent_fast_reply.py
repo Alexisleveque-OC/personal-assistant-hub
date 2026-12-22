@@ -112,3 +112,25 @@ def test_other_tools_errors_and_incomplete_results_keep_gemini(execution):
 def test_a_turn_mixing_simple_and_other_tools_keeps_gemini():
     assert fast_reply("Mets RPE 4", [_update({"ressenti_rpe": 4}), _exec("set_meal", {}, {})]) is None
     assert fast_reply("Mets RPE 4", []) is None
+
+
+def _task(titre="Médecin", **fields) -> ToolExecution:
+    return _exec("add_task", {}, {"action": "ajoutee", "tache": {"titre": titre, **fields}})
+
+
+@pytest.mark.parametrize("fields, expected", [
+    ({}, "J'ai ajouté la tâche « Médecin »."),
+    ({"echeance": "2026-11-21", "jour": "samedi"}, "J'ai ajouté la tâche « Médecin » pour le samedi 21/11."),
+    ({"echeance": "2026-11-21", "jour": "samedi", "heure": "10:45"},
+     "J'ai ajouté la tâche « Médecin » pour le samedi 21/11 à 10 h 45, dans ton agenda aussi."),
+    ({"echeance": "2027-01-05", "jour": "mardi", "heure": "09:00", "rappel_minutes_avant": 1440},
+     "J'ai ajouté la tâche « Médecin » pour le mardi 05/01/2027 à 9 h, dans ton agenda aussi, avec un rappel la veille."),
+    ({"echeance": "2026-11-21", "jour": "samedi", "heure": "10:45", "rappel_minutes_avant": 60},
+     "J'ai ajouté la tâche « Médecin » pour le samedi 21/11 à 10 h 45, dans ton agenda aussi, avec un rappel 1 h avant."),
+])
+def test_task_reply_states_the_day_really_saved(monkeypatch, fields, expected):
+    from datetime import date
+
+    from app.core.agent import fast_reply as module
+    monkeypatch.setattr(module, "paris_today", lambda: date(2026, 11, 17))
+    assert fast_reply("Ajoute une tâche médecin", [_task(**fields)]) == expected

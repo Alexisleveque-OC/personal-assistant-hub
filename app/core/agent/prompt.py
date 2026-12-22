@@ -1,7 +1,7 @@
 """Prompt système de l'agent : date du jour (Paris), règles de raisonnement et séances récentes avec identifiants."""
 from collections import Counter
 from datetime import date, timedelta
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Sequence, Tuple
 
 from app.core.agent.tools.sport_models import WEEKDAYS_FR, SessionView
 
@@ -193,9 +193,20 @@ def _open_session(session: Optional[SessionView]) -> str:
     )
 
 
+def _recent_actions(actions: Sequence[Tuple[str, List[str]]]) -> str:
+    if not actions:
+        return ""
+    lines = "\n".join(f"- « {query[:120]} » → {' ; '.join(done) or 'aucune modification'}" for query, done in actions)
+    return (
+        "\nModifications réellement faites lors des derniers échanges (cette liste fait foi, pas le texte de tes "
+        f"réponses ; les autres échanges ont été traités par l'application) :\n{lines}\n"
+        "Pour une nouvelle demande, appelle toujours l'outil : répéter une phrase de confirmation ne modifie rien.\n"
+    )
+
+
 def build_system_prompt(
     today: date, recent_sessions: List[SessionView], ui_context: Optional[str] = None,
-    open_session: Optional[SessionView] = None,
+    open_session: Optional[SessionView] = None, recent_actions: Sequence[Tuple[str, List[str]]] = (),
 ) -> str:
     per_day = Counter(s.date for s in recent_sessions)
     sessions = "\n".join(
@@ -207,4 +218,5 @@ def build_system_prompt(
         f"{_open_screen(ui_context)}{_open_session(open_session)}\n"
         f"Séances récentes du carnet (les plus récentes d'abord) :\n{sessions}\n"
         f"{_multi_session_days(recent_sessions)}"
+        f"{_recent_actions(recent_actions)}"
     )

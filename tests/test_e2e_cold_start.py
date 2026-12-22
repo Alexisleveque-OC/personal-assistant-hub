@@ -121,6 +121,8 @@ def installed_pwa(browser, cold_server):
     # À la première visite, le service worker prend la main et recharge la page (sw_register.js).
     first.wait_for_function("navigator.serviceWorker.controller !== null", timeout=20000)
     first.wait_for_function("localStorage.getItem('pah_home_cache_sport') !== null", timeout=20000)
+    # Le cache est écrit juste avant l'affichage : lire la bulle trop tôt donnait « … ».
+    first.wait_for_function("document.querySelector('#bubble-sport .bubble__value').textContent !== '…'", timeout=20000)
     remembered = first.text_content("#bubble-sport .bubble__value")
     first.close()
     try:
