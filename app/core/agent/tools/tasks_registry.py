@@ -25,7 +25,7 @@ def tasks_tool_definitions(tools: TasksTools) -> List[AgentTool]:
                 "« penser à… », « il faut que je… »), avec son jour d'échéance s'il est dit."
             ),
             args_model=AddTaskArgs,
-            handler=tools.add_task,
+            handler=tools.add_dictated_task,
         ),
         AgentTool(
             name="complete_task",

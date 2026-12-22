@@ -321,3 +321,14 @@ def test_session_history_and_reset_endpoints(temp_db):
     assert len(res_hist_after.json()["history"]) == 0
 
 
+def test_real_actions_are_kept_and_restored_after_a_restart(isolate_sqlite_database):
+    from app.core.session_manager import SessionManager
+    manager = SessionManager()
+    manager.record_turn("trace", "Note ce bug", "C'est noté.", actions=["save_note {}"])
+    assert manager.get_session("trace")["history"][-1]["actions"] == ["save_note {}"]
+
+    isolate_sqlite_database.log_conversation(
+        session_id="trace2", raw_query="Note ce bug", intent="agent", spoken_response="C'est noté.",
+        parameters={"tool_calls": [{"name": "save_note", "args": {}, "error": None}]},
+    )
+    assert SessionManager().get_session("trace2")["history"][-1]["actions"] == ["save_note {}"]

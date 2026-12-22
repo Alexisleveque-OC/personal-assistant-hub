@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 from app.connectors.sheets.sport_models import SportSessionType, SportWeeklyPlanProposal
 from app.core.agent.tool_registry import AgentTool
 from app.core.agent.tools.sport_models import (
+    WEEKDAYS_FR,
     FindSessionsArgs,
     PlanSessionArgs,
     SessionView,
@@ -38,10 +39,23 @@ class SkippedDay(BaseModel):
 
 
 class WeeklyPlanResult(BaseModel):
-    resume: str
+    a_annoncer: str = Field(description="Bilan exact à dire : séances créées et jours non créés.")
     created: List[SessionView]
     skipped: List[SkippedDay]
     undos: List[UndoSnapshot]
+
+
+def _announcement(created: List[SessionView], skipped: List[SkippedDay]) -> str:
+    """Bilan de ce qui est créé. Le résumé oral du coach décrit sa proposition, séances non créées comprises : Otis
+    annonçait des séances absentes du carnet (journal de prod, 13/12)."""
+    def day(value: Optional[dt_date]) -> str:
+        return f" {WEEKDAYS_FR[value.weekday()]} {value:%d/%m}" if value else ""
+
+    done = ", ".join(f"{s.type_seance.value}{day(s.date)}" for s in created)
+    text = f"Séances créées : {done}." if done else "Aucune séance créée."
+    if skipped:
+        text += f" Non créées : {', '.join(f'{s.type_seance.value}{day(s.date)} ({s.raison})' for s in skipped)}."
+    return text
 
 
 class WeeklyPlanningTool:
@@ -88,7 +102,7 @@ class WeeklyPlanningTool:
             created.append(result.session)
             undos.append(result.undo)
 
-        return WeeklyPlanResult(resume=proposal.spoken_summary, created=created, skipped=skipped, undos=undos)
+        return WeeklyPlanResult(a_annoncer=_announcement(created, skipped), created=created, skipped=skipped, undos=undos)
 
 
 def weekly_planning_tool_definitions(tool: WeeklyPlanningTool) -> List[AgentTool]:
@@ -96,7 +110,8 @@ def weekly_planning_tool_definitions(tool: WeeklyPlanningTool) -> List[AgentTool
         name="plan_weekly_training",
         description=(
             "Génère avec le coach le planning d'entraînement de la semaine à partir de l'historique, "
-            "puis crée les séances prévues. Les jours passés ou déjà occupés sont ignorés et signalés."
+            "puis crée les séances prévues. Les jours passés ou déjà occupés sont ignorés et signalés. "
+            "Annonce seulement ce que contient a_annoncer."
         ),
         args_model=PlanWeekArgs,
         handler=tool.plan_weekly_training,

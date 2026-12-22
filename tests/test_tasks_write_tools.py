@@ -110,3 +110,14 @@ def test_save_note_refuses_the_task_category_and_points_to_add_task():
     with pytest.raises(ValueError, match="add_task"):
         SaveNoteArgs(content="Envoyer les documents", category="task")
     assert SaveNoteArgs(content="Idée d'appli", category="dev_idea").category.value == "dev_idea"
+
+
+@pytest.mark.asyncio
+async def test_dictated_task_in_the_past_is_refused_before_writing():
+    """Journal de prod : « le 15 décembre » enregistré un an trop tôt et annoncé comme réussi."""
+    fake = FakeWritableTasks()
+    registry = ToolRegistry(tasks_tool_definitions(tools(fake)))
+    execution = await registry.execute("add_task", {"titre": "Rdv", "echeance": "2025-12-15"})
+    assert "15/12/2025" in execution.error and "03/11/2026" in execution.error
+    assert fake.tasks == {}
+    assert (await registry.execute("add_task", {"titre": "Rdv", "echeance": "2026-11-03"})).error is None

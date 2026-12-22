@@ -72,7 +72,12 @@ async def test_weekly_plan_creates_future_sessions_and_skips_past_or_busy_days(d
     assert [(s["date"], s["raison"]) for s in execution.response["skipped"]] == [
         ("2026-10-19", "jour passé"), ("2026-10-22", "jour déjà occupé (EF Réalisé)"),
     ]
-    assert execution.response["resume"] == "Semaine de consolidation."
+    # Le résumé du coach décrit sa proposition, pas ce qui est créé : il n'est pas transmis au modèle.
+    assert "Semaine de consolidation." not in str(execution.response)
+    assert execution.response["a_annoncer"] == (
+        "Séances créées : Sortie Longue samedi 24/10. "
+        "Non créées : Fractionné lundi 19/10 (jour passé), Renforcement jeudi 22/10 (jour déjà occupé (EF Réalisé))."
+    )
     saturday = db.get_sport_session_by_id(created[0]["id"])
     assert (saturday["distance_km"], saturday["duree_secondes"], saturday["allure_cible"], saturday["remarques"]) == (
         9.0, 2400, "06:30/km", "Sol souple",

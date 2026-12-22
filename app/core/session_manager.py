@@ -10,12 +10,20 @@ import logging
 from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional
 
+from app.core.agent.action_trace import turn_actions
 from app.core.database import get_database_manager
 
 logger = logging.getLogger(__name__)
 
 DEFAULT_SESSION_TTL_SECONDS = 86400  # 24 heures (continuité de journée sans coupure intempestive)
 MAX_HISTORY_TURNS = 20  # 10 échanges complets (user + assistant)
+
+
+def _assistant_entry(text: str, timestamp: str, actions: Optional[List[str]]) -> Dict[str, Any]:
+    entry: Dict[str, Any] = {"role": "assistant", "text": text, "timestamp": timestamp}
+    if actions is not None:
+        entry["actions"] = actions
+    return entry
 
 
 class SessionManager:
@@ -60,7 +68,7 @@ class SessionManager:
                 if items:
                     # Inverser pour obtenir l'ordre chronologique
                     items_chrono = list(reversed(items))
-                    history: List[Dict[str, str]] = []
+                    history: List[Dict[str, Any]] = []
                     for item in items_chrono:
                         raw_q = (item.get("raw_query") or "").strip()
                         spoken = (item.get("spoken_response") or "").strip()
@@ -68,7 +76,7 @@ class SessionManager:
                         if raw_q:
                             history.append({"role": "user", "text": raw_q, "timestamp": ts})
                         if spoken:
-                            history.append({"role": "assistant", "text": spoken, "timestamp": ts})
+                            history.append(_assistant_entry(spoken, ts, turn_actions(item.get("parameters") or {})))
 
                     if history:
                         restored_context["history"] = history
@@ -90,8 +98,11 @@ class SessionManager:
         user_text: str,
         assistant_text: str,
         extra_context: Optional[Dict[str, Any]] = None,
+        actions: Optional[List[str]] = None,
     ) -> None:
-        """Enregistre un échange (user + assistant) et met à jour l'activité de la session."""
+        """Enregistre un échange (user + assistant) et met à jour l'activité de la session.
+
+        `actions` : modifications réellement faites (action_trace.py), None si l'agent n'a pas répondu."""
         if not session_id:
             session_id = "default"
 
@@ -107,7 +118,7 @@ class SessionManager:
         if u_clean:
             history.append({"role": "user", "text": u_clean, "timestamp": now.isoformat()})
         if a_clean:
-            history.append({"role": "assistant", "text": a_clean, "timestamp": now.isoformat()})
+            history.append(_assistant_entry(a_clean, now.isoformat(), actions))
 
         if len(history) > MAX_HISTORY_TURNS:
             ctx["history"] = history[-MAX_HISTORY_TURNS:]

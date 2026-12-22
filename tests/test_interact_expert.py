@@ -128,7 +128,7 @@ def test_expert_gets_follow_up_sport_and_recipe_tools_but_not_budget(db):
 
 
 def test_an_answer_more_than_10_minutes_after_the_expert_question_goes_back_to_gemini(db):
-    gemini = ScriptedLLM([text_turn("C'est noté.")])
+    gemini = ScriptedLLM([text_turn("D'accord.")])
     set_agent_llm(gemini)
     claude = ScriptedExpertLLM([expert_text("Quelle est la marque du frigo ?")])
     set_expert_llm(claude)
@@ -138,6 +138,6 @@ def test_an_answer_more_than_10_minutes_after_the_expert_question_goes_back_to_g
     session["expert_awaiting_reply"] -= 601  # la question de l'expert date de plus de 10 minutes
     body = _ask("Bosch")
 
-    assert body["spoken_response"] == "C'est noté."
+    assert body["spoken_response"] == "D'accord."
     assert body["data"]["level"] == "agent"
     assert len(claude.requests) == 1

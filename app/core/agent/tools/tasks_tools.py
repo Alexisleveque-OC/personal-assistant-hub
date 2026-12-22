@@ -106,6 +106,16 @@ class TasksTools:
             undos=[TaskAddedUndo(task_id=task.id, titre=task.titre, event_id=event.event_id if event else None)],
         )
 
+    def add_dictated_task(self, args: AddTaskArgs) -> TaskMutation:
+        """Tâche dictée à l'agent : une échéance passée est une erreur de date de Gemini (souvent l'année)."""
+        today = self._today()
+        if args.echeance is not None and args.echeance < today:
+            raise TasksToolError(
+                f"Échéance déjà passée ({args.echeance:%d/%m/%Y}, aujourd'hui {today:%d/%m/%Y}) : tâche non ajoutée. "
+                "Vérifie l'année et rappelle add_task ; si la date dite est vraiment passée, demande-la."
+            )
+        return self.add_task(args)
+
     def complete_task(self, args: CompleteTaskArgs) -> TaskMutation:
         event = self._linked_events().get(args.task_id)
         task = self._call(lambda: self.connector.set_completed(args.task_id, True))
