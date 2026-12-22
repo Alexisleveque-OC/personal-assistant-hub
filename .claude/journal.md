@@ -18,18 +18,24 @@
 - Actions GitHub sur Node 20 (déprécié) : à mettre à jour.
 
 ## À faire
-- [ ] PR « barre de saisie » (message gardé, bouton Envoyer) : merge, gestes de la PR sur le téléphone.
+- [ ] PR « Otis fiable, étape 1 » : merge, gestes de la PR ; relire `claim_check` dans le journal de prod après une ou deux semaines.
+- [ ] PR #11 « barre de saisie » (mergée le 22/12) : gestes de la PR sur le téléphone.
 - [ ] PR « créer une recette » (formulaire + voix + quantités) : merge, gestes de la PR sur le téléphone ; vérifier que l'onglet `Recettes_Quantites` créé ne gêne pas les formules du classeur.
 - [ ] Cloud Run : vérifier que le tag `pr-2` (révision 00088) est supprimé (son adresse démarrerait une seconde instance sur la même base Litestream). Proposé à Alexis, pas fait : étape `update-traffic --to-latest` dans `deploy.yml`.
 - [ ] PR #8 (expert Claude seulement sur « approfondis », outils sport/recettes de l'expert, courses, carnet de démo) : merge, gestes de la PR ; relancer le workflow « Évaluation démo vidéo ».
 - [ ] Démo CV : après merge, lancer le workflow « Évaluation démo vidéo » (10 passages) et reporter les taux dans `ROADMAP.md` ; si repas ou sport (Gemini) ne sont pas à 10/10, corriger le tour fautif ; répéter les gestes de la PR sur le téléphone avant de filmer.
 - [ ] Notifications push au déblocage d'un trophée (l'annonce orale et le toast existent depuis la démo) ; rendre le système de trophées plus clair.
-- [ ] Fiabiliser la compréhension des commandes : Gemini annonce parfois une action non faite ou se trompe sur ses outils ; une question de rayon en attente capte une phrase sans rapport ; planning hebdo qui ne respecte pas un jour impossible.
+- [ ] Fiabiliser la compréhension des commandes : (étape 1 faite le 22/12 : actions annoncées à tort) ; une question de rayon en attente capte une phrase sans rapport ; planning hebdo qui ne respecte pas un jour impossible.
 - [ ] Vérifier que les retours « Journal & feedback » s'enregistrent en prod (aucun lu le 17/12).
 - [ ] Refonte UX/UI mobile (navigation pénible), sans look « premium IA ».
 - [ ] Mettre à jour les actions GitHub (Node 20 déprécié).
 
 ## Historique des sessions
+### 2026-12-22 17:30 — Fiabilité d'Otis, étape 1 : actions annoncées sans être faites
+- Constat (137 tours d'agent du journal de prod) : confirmations imitées du tour précédent sans appel d'outil ; action faite puis niée ; tâche datée d'un an trop tôt et annoncée comme réussie ; plan de la semaine annoncé d'après la proposition du coach, pas d'après les séances créées.
+- Fait : `action_claims.py` (annonce sans modification réussie → Gemini reprend une fois, sinon démenti à l'oral ; `claim_check` journalisé) ; `action_trace.py` (actions réelles des 5 derniers échanges dans la consigne, restaurées après redémarrage) ; `add_task` de l'agent refuse une échéance passée ; confirmation d'une tâche rédigée par l'application (bon jour) ; `plan_weekly_training` renvoie `a_annoncer` (séances créées / non créées). Test E2E « démarrage à froid » stabilisé (lisait la bulle avant l'affichage).
+- Décisions (agent) : contrôle limité à Gemini, pas à l'expert Claude (payant, aucune fausse annonce relevée) ; formulaire Tâches inchangé (échéance passée acceptée).
+- Suite : question de rayon en attente qui capte une phrase sans rapport ; jour impossible dans le planning hebdo ; correction d'une tâche ratée (« non, je voulais… ») qui laisse la tâche.
 ### 2026-12-22 — Barre de saisie : message gardé et bouton « Envoyer »
 - Constat : le champ s'effaçait parce que `sw_register.js` rechargeait la page dès qu'une nouvelle version s'installait, quelques secondes après l'ouverture. Lancement jugé plus rapide par Alexis (point clos) ; branche par défaut = `main` (fait).
 - Fait : `composer.js` : pas de rechargement si un message est en cours d'écriture ou de dictée, ou déjà envoyé (nouvelle version au prochain lancement) ; brouillon en `sessionStorage` ; « Envoyer » remplace le micro dès qu'il y a du texte (sauf écoute en cours). SW v67. E2E `tests/test_e2e_composer.py`.
