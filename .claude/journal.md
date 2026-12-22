@@ -26,7 +26,7 @@
 - [ ] PR #8 (expert Claude seulement sur « approfondis », outils sport/recettes de l'expert, courses, carnet de démo) : merge, gestes de la PR ; relancer le workflow « Évaluation démo vidéo ».
 - [ ] Démo CV : après merge, lancer le workflow « Évaluation démo vidéo » (10 passages) et reporter les taux dans `ROADMAP.md` ; si repas ou sport (Gemini) ne sont pas à 10/10, corriger le tour fautif ; répéter les gestes de la PR sur le téléphone avant de filmer.
 - [ ] Notifications push au déblocage d'un trophée (l'annonce orale et le toast existent depuis la démo) ; rendre le système de trophées plus clair.
-- [ ] Fiabiliser la compréhension des commandes : (étape 1 faite le 22/12 : actions annoncées à tort), étape 2 : question du rayon et semaine visée par le planning) ; planning hebdo lent (40 à 60 s, appels du coach) ; « non, je voulais… » après une tâche ratée laisse la tâche.
+- [ ] Fiabiliser la compréhension des commandes : (faits le 22/12 : étape 1, actions annoncées à tort ; étape 2, question du rayon et semaine visée par le planning) ; planning hebdo lent (40 à 60 s, appels du coach) ; « non, je voulais… » après une tâche ratée laisse la tâche.
 - [ ] Vérifier que les retours « Journal & feedback » s'enregistrent en prod (aucun lu le 17/12).
 - [ ] Refonte UX/UI mobile (navigation pénible), sans look « premium IA ».
 - [ ] Mettre à jour les actions GitHub (Node 20 déprécié).
@@ -34,7 +34,7 @@
 ## Historique des sessions
 ### 2026-12-22 20:00 — Fiabilité d'Otis, étape 2 : question du rayon ; évaluation contre le vrai Gemini
 - Fait : une phrase sans rapport est traitée, puis la question du rayon est reposée une fois (2e fois ignorée : article ajouté sans rayon, comme avant) ; correction (« non, j'ai dit… ») → l'article mal compris n'est plus ajouté ; la question attend si Otis en pose une autre. Suite `fiabilite` (7 scénarios, `tests/reliability_scenarios.py`) jouée par le workflow « Évaluation », lançable depuis une session cloud.
-- Trouvé par cette suite : « la semaine prochaine » planifiait la semaine en cours (numéro de semaine laissé à Gemini) → calculée par l'application.
+- Trouvé par cette suite : « la semaine prochaine » planifiait la semaine en cours (numéro de semaine laissé à Gemini) → calculée par l'application. Résultat après correctif : 21 passages réussis sur 21 (3 par scénario).
 - Décisions : (Alexis) l'agent teste lui-même, Alexis fait seulement un test final ; (agent) par le vrai Gemini sur données simulées, sans accès en écriture à la prod.
 - Suite : lenteur du planning hebdo ; annulation d'une tâche mal comprise.
 ### 2026-12-22 17:30 — Fiabilité d'Otis, étape 1 : actions annoncées sans être faites
