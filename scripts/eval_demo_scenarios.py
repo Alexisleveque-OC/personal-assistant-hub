@@ -1,4 +1,4 @@
-"""Évaluation des 3 scénarios de la démo vidéo contre le VRAI LLM (Gemini), connecteurs Google simulés.
+"""Évaluation d'Otis (démo vidéo ou fiabilité) contre le VRAI LLM (Gemini), connecteurs Google simulés.
 
 Chaque scénario est joué N fois (10 par défaut) de bout en bout via `/api/v1/interact`, dans une session neuve et un
 monde simulé neuf : classeur Repas & Courses, Google Tasks et Agenda des tâches en mémoire, base SQLite temporaire
@@ -9,6 +9,7 @@ Les identifiants Google, Budget, Litestream et Anthropic sont vidés avant le ch
 Usage :
     .venv/bin/python scripts/eval_demo_scenarios.py                    # 10 passages par scénario, mode agent (prod)
     .venv/bin/python scripts/eval_demo_scenarios.py --runs 3 --scenario repas
+    .venv/bin/python scripts/eval_demo_scenarios.py --suite fiabilite  # défauts vus en prod, à rejouer avant livraison
     .venv/bin/python scripts/eval_demo_scenarios.py --sans-voie-rapide # tout confier à l'agent Gemini (mesure du LLM)
 
 Code de sortie : 0 si chaque scénario réussit à 100 %, 1 sinon, 2 si la configuration est incomplète.
@@ -66,7 +67,7 @@ class ScenarioReport:
 
 def run_evaluation(
     runs: int, scenario_ids: Sequence[str], count_llm_calls: Callable[[], int], pause_per_call: float = 0.0,
-    progress: Callable[[str], None] = lambda _: None,
+    progress: Callable[[str], None] = lambda _: None, suite: str = "demo",
 ) -> List[ScenarioReport]:
     """Joue chaque scénario `runs` fois ; l'application et ses doublures doivent déjà être configurées."""
     from fastapi.testclient import TestClient
@@ -75,9 +76,15 @@ def run_evaluation(
     from app.core.clock import paris_today
     from tests.demo_scenarios import SCENARIOS, install_world, play, uninstall_world
 
+    from tests.reliability_scenarios import RELIABILITY_SCENARIOS
+
+    scenarios = {"demo": SCENARIOS, "fiabilite": RELIABILITY_SCENARIOS}[suite]
+    unknown = set(scenario_ids) - {s.id for s in scenarios}
+    if unknown:
+        raise ValueError(f"Scénario(s) inconnu(s) dans la suite {suite} : {sorted(unknown)} ; disponibles : {[s.id for s in scenarios]}")
     client = TestClient(app)
     reports = []
-    for scenario in [s for s in SCENARIOS if not scenario_ids or s.id in scenario_ids]:
+    for scenario in [s for s in scenarios if not scenario_ids or s.id in scenario_ids]:
         report = ScenarioReport(scenario.id, scenario.title, scenario.turns)
         for index in range(1, runs + 1):
             world = install_world(paris_today(), dinner_tonight=scenario.dinner_tonight)  # jour de Paris, comme l'app
@@ -99,7 +106,7 @@ def run_evaluation(
 
 
 def format_report(reports: Sequence[ScenarioReport], markdown: bool = False) -> str:
-    lines = ["## Démo vidéo : taux de réussite par scénario", ""] if markdown else ["", "=== Taux de réussite ==="]
+    lines = ["## Taux de réussite par scénario", ""] if markdown else ["", "=== Taux de réussite ==="]
     if markdown:
         lines += ["| Scénario | Réussite | Appels LLM (moy.) | Durée moy. |", "|---|---|---|---|"]
     for report in reports:
@@ -126,8 +133,9 @@ def format_report(reports: Sequence[ScenarioReport], markdown: bool = False) -> 
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--runs", type=int, default=10, help="passages par scénario (défaut : 10)")
-    parser.add_argument("--scenario", action="append", choices=["repas", "sport", "entretien"],
-                        help="scénario à jouer (répétable) ; défaut : les 3")
+    parser.add_argument("--scenario", action="append",
+                        help="scénario à jouer (répétable) ; défaut : tous ceux de la suite")
+    parser.add_argument("--suite", choices=["demo", "fiabilite"], default="demo")
     parser.add_argument("--nlu-mode", choices=["agent", "legacy"], default="agent", help="défaut : agent (prod)")
     parser.add_argument("--sans-voie-rapide", action="store_true",
                         help="confie toutes les phrases à l'agent Gemini (mesure la stabilité du LLM seul)")
@@ -172,6 +180,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     try:
         reports = run_evaluation(
             args.runs, args.scenario or [], lambda: gemini.get_usage_stats()["total_requests"], args.pause, print,
+            suite=args.suite,
         )
     finally:
         if fast_lane:

@@ -5,6 +5,11 @@ name: Évaluation démo vidéo (vrai LLM)
 on:
   workflow_dispatch:
     inputs:
+      suite:
+        description: "Scénarios : démo vidéo ou fiabilité (défauts vus en prod)"
+        type: choice
+        options: [demo, fiabilite]
+        default: demo
       runs:
         description: "Passages par scénario"
         required: true
@@ -43,9 +48,10 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_MODEL: ${{ inputs.model || 'auto' }}
+          SUITE: ${{ inputs.suite }}
           RUNS: ${{ inputs.runs }}
           SANS_VOIE_RAPIDE: ${{ inputs.sans_voie_rapide }}
         run: |
-          args=(--runs "$RUNS")
+          args=(--suite "$SUITE" --runs "$RUNS")
           if [ "$SANS_VOIE_RAPIDE" = "true" ]; then args+=(--sans-voie-rapide); fi
           python scripts/eval_demo_scenarios.py "${args[@]}"

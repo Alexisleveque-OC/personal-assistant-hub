@@ -5,6 +5,7 @@ import pytest
 
 from app.config import settings
 from app.connectors.sqlite.sport_connector import SqlSportConnector
+from app.core.agent.errors import AgentUnavailableError
 from app.core.agent.factory import set_agent_llm
 from app.core.dependencies import set_sport_connector
 from scripts import eval_demo_scenarios as script
@@ -63,3 +64,18 @@ def test_missing_gemini_key_stops_with_code_2(monkeypatch, tmp_path, capsys):
     monkeypatch.setattr(script.tempfile, "mkdtemp", lambda prefix: str(tmp_path))
     assert script.main(["--runs", "1"]) == 2
     assert "GEMINI_API_KEY absente" in capsys.readouterr().out
+
+
+def test_reliability_suite_checks_real_effects(offline_app):
+    """Hors ligne : la question du rayon (sans LLM) réussit, les scénarios confiés à Gemini échouent, sans plantage."""
+    set_agent_llm(ScriptedLLM([AgentUnavailableError("hors ligne")] * 30))
+    reports = script.run_evaluation(1, [], count_llm_calls=lambda: 0, suite="fiabilite")
+    results = {r.id: r.successes for r in reports}
+    assert results["rayon"] == 1
+    assert (results["correction"], results["footing"], results["semaine"], results["recettes"]) == (0, 0, 0, 0)
+    assert not [e for r in reports for run in r.runs for e in run.errors if e.startswith("exception")]
+
+
+def test_unknown_scenario_is_refused(offline_app):
+    with pytest.raises(ValueError, match="repas.*fiabilite|fiabilite.*repas"):
+        script.run_evaluation(1, ["repas"], count_llm_calls=lambda: 0, suite="fiabilite")
