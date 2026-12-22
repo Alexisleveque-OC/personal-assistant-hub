@@ -11,7 +11,6 @@
 - `main` = prod : PR #6 mergée le 17/12 (clé de lecture développeur), après #5 (lancement rapide, `--cpu-boost`) et #4 (démo CV). Révision Cloud Run 00093, 100 % du trafic. Du 15 au 17/12, le trafic était resté figé sur la révision du 26/11 (révision 00088 taguée `pr-2`, préversion de la PR #2) ; Alexis l'a renvoyé vers « la révision la plus récente » le 17/12 : les déploiements suivants passent seuls en prod.
 - Base SQLite de prod répliquée par Litestream ; NLU commutable `legacy|agent` (variable GitHub `NLU_MODE`).
 - Dev depuis le téléphone en place (PR #2) : sessions cloud, règles agent autonomes, journal versionné.
-- Attention : la branche par défaut du dépôt GitHub est `feat/meals-shopping-connector` (ancienne) au lieu de `main`.
 - Démo vidéo CV (branche `feat/demo-cv-scenarios`, PR #4) : scénarios v2/v3 = repas (soir vide → Gemini propose un plat fromager du carnet → « ok pour une tartiflette » → ingrédients → « ajoute le reste »), sport (séance préparée puis validée par Gemini, trophée « Star du Tournage » annoncé) et entretien d'embauche avec réplique ; v1 gardée en non-régression. Script + workflow manuel d'évaluation contre le vrai Gemini. Otis annonce désormais les trophées débloqués (voix + toast). Une question posée depuis l'accueil ouvre le fil de conversation (SW v61). Voir `ROADMAP.md`.
 - Problèmes signalés par Alexis (14/12, à revérifier sur le code actuel) :
   - Otis met près d'une minute à se lancer : cause mesurée le 16/12 (PWA inerte pendant le démarrage à froid Cloud Run), correctifs en prod depuis le 17/12 (révision 00093), à mesurer sur le téléphone.
@@ -19,12 +18,11 @@
 - Actions GitHub sur Node 20 (déprécié) : à mettre à jour.
 
 ## À faire
+- [ ] PR « barre de saisie » (message gardé, bouton Envoyer) : merge, gestes de la PR sur le téléphone.
 - [ ] PR « créer une recette » (formulaire + voix + quantités) : merge, gestes de la PR sur le téléphone ; vérifier que l'onglet `Recettes_Quantites` créé ne gêne pas les formules du classeur.
 - [ ] Cloud Run : vérifier que le tag `pr-2` (révision 00088) est supprimé (son adresse démarrerait une seconde instance sur la même base Litestream). Proposé à Alexis, pas fait : étape `update-traffic --to-latest` dans `deploy.yml`.
 - [ ] PR #8 (expert Claude seulement sur « approfondis », outils sport/recettes de l'expert, courses, carnet de démo) : merge, gestes de la PR ; relancer le workflow « Évaluation démo vidéo ».
 - [ ] Démo CV : après merge, lancer le workflow « Évaluation démo vidéo » (10 passages) et reporter les taux dans `ROADMAP.md` ; si repas ou sport (Gemini) ne sont pas à 10/10, corriger le tour fautif ; répéter les gestes de la PR sur le téléphone avant de filmer.
-- [ ] Passer la branche par défaut du dépôt sur `main` (réglage GitHub, à faire par Alexis).
-- [ ] Lenteur au lancement : correctifs en prod depuis le 17/12 ; Alexis mesure sur le téléphone ; si c'est encore long, mesures précises (logs/métriques Cloud Run) puis Litestream ou réveil planifié sur créneaux courts (voir `ROADMAP.md`).
 - [ ] Notifications push au déblocage d'un trophée (l'annonce orale et le toast existent depuis la démo) ; rendre le système de trophées plus clair.
 - [ ] Fiabiliser la compréhension des commandes : Gemini annonce parfois une action non faite ou se trompe sur ses outils ; une question de rayon en attente capte une phrase sans rapport ; planning hebdo qui ne respecte pas un jour impossible.
 - [ ] Vérifier que les retours « Journal & feedback » s'enregistrent en prod (aucun lu le 17/12).
@@ -32,6 +30,11 @@
 - [ ] Mettre à jour les actions GitHub (Node 20 déprécié).
 
 ## Historique des sessions
+### 2026-12-22 — Barre de saisie : message gardé et bouton « Envoyer »
+- Constat : le champ s'effaçait parce que `sw_register.js` rechargeait la page dès qu'une nouvelle version s'installait, quelques secondes après l'ouverture. Lancement jugé plus rapide par Alexis (point clos) ; branche par défaut = `main` (fait).
+- Fait : `composer.js` : pas de rechargement si un message est en cours d'écriture ou de dictée, ou déjà envoyé (nouvelle version au prochain lancement) ; brouillon en `sessionStorage` ; « Envoyer » remplace le micro dès qu'il y a du texte (sauf écoute en cours). SW v67. E2E `tests/test_e2e_composer.py`.
+- Décisions (agent) : brouillon oublié à la fermeture de l'app ; pour dicter, vider le champ.
+- Suite : merge, gestes de la PR ; puis fiabilité d'Otis (proposée à Alexis).
 ### 2026-12-20 16:00 — Créer une recette, avec ingrédients et quantités (PR #9 « ajouter un ingrédient » mergée)
 - Fait : connecteur `create_recipe`, `set_recipe_quantities`, `delete_recipe`, `known_ingredients` ; quantités dans le nouvel onglet `Recettes_Quantites` (Plat, Ingrédient, Quantité), créé au premier besoin. Outils agent `create_recipe`, `set_recipe_quantities` (annulables), `get_recipe` renvoie les quantités ; prompt. API `GET /api/v1/meals/recipes/catalog`, `POST`/`PUT /api/v1/meals/recipes` (journal → « Dernières actions »). PWA : feuille empilée « Recette » (Nouvelle / Modifier, suggestions d'ingrédients et de catégories, quantité par ligne), bouton dans l'en-tête Repas et « Modifier la recette » sur un plat ; quantités sur les pastilles d'ingrédients ; Otis cite les quantités. SW v66.
 - Décisions (Alexis) : quantités dans un onglet séparé ; quantités pour la recette seulement (pas dans les courses) ; création à la voix et à l'écran. (Agent) modification = compléter (ni renommer ni retirer un ingrédient) ; nouvelle recette toujours dans `Recettes` (pas `Recette festive`), sans catégorie 2.

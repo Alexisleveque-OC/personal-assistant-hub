@@ -12,6 +12,7 @@ import {
   weekIngredients, weekNav,
   weekStrip,
 } from "../meals_model.js";
+import { setComposerText } from "../composer.js";
 import { sendInteraction } from "./chat_view.js";
 import { openRecipeForm } from "./recipe_form_view.js";
 import { button, el, periodNav } from "./sport/dom.js";
@@ -254,7 +255,7 @@ async function undoRemove(dateIso, moment, plat) {
 // La barre de saisie reçoit « Midi mardi 17 novembre : » : on tape ou dicte le plat, Otis l'écrit (set_meal, annulable).
 function prefill(text) {
   if (!queryInput) return;
-  queryInput.value = text;
+  setComposerText(text);
   queryInput.focus();
   queryInput.setSelectionRange(text.length, text.length);
 }
