@@ -17,7 +17,7 @@ from app.core.dependencies import set_meals_connector, set_sport_connector
 from app.core.llm.rayon_suggester import set_rayon_suggester
 from app.core.session_manager import get_session_manager
 from app.main import app
-from tests.agent_fakes import ScriptedLLM
+from tests.agent_fakes import ScriptedLLM, call_turn, text_turn
 from tests.meals_fakes import MealsSheetState, build_meals_spreadsheet, waiting_rows
 
 
@@ -124,20 +124,52 @@ def test_cancel_reply_adds_and_saves_nothing(mode, sheet):
     assert waiting_rows(sheet) == [("Pain", False)]
 
 
-def test_new_request_sets_the_article_aside_then_is_handled(mode, sheet):
+REPEATED = "Et « Papier cadeau », je le range en Entretien ou en Épicerie ?"
+
+
+def test_new_request_is_handled_first_then_the_question_is_asked_again(mode, sheet):
+    rows_before = _ingredient_rows(sheet)
     _ask("Ajoute du papier cadeau")
+
+    body = _ask("Donne-moi la liste de courses")
+
+    assert body["intent"]["intent"] == "get_shopping_list"
+    assert body["spoken_response"].endswith(REPEATED) and not body["spoken_response"].startswith("Et ")
+    assert body["data"]["rayon_question"]["article"] == "Papier cadeau"
+    assert waiting_rows(sheet) == [("Pain", False)] and _ingredient_rows(sheet) == rows_before  # rien n'est ajouté
+
+    _ask("En entretien")
+    assert _ingredient_rows(sheet)[-1] == ("Papier cadeau", "Entretien")
+    assert waiting_rows(sheet)[-1] == ("Papier cadeau", False)
+
+
+def test_question_ignored_twice_sets_the_article_aside_instead_of_nagging(mode, sheet):
+    _ask("Ajoute du papier cadeau")
+    _ask("Donne-moi la liste de courses")
 
     body = _ask("Donne-moi la liste de courses")
 
     assert body["spoken_response"].startswith(
         "J'ai ajouté Papier cadeau, son rayon sera à trier plus tard dans votre sheet. "
     )
-    assert body["intent"]["intent"] == "get_shopping_list"
+    assert REPEATED not in body["spoken_response"]
     assert _ingredient_rows(sheet)[-1] == ("Papier cadeau", "")
-    assert waiting_rows(sheet)[-1] == ("Papier cadeau", False)
+    assert "rayon_question" not in get_session_manager().get_session("rayon-test")
 
 
-def test_short_unrelated_reply_only_sets_the_article_aside(mode, sheet):
+def test_another_unknown_article_is_asked_first_and_the_old_one_waits(mode, sheet):
+    _ask("Ajoute du papier cadeau")
+
+    body = _ask("Ajoute des bougies")
+
+    assert "« Bougies »" in body["spoken_response"] and "Papier cadeau" not in body["spoken_response"]
+    assert body["data"]["rayon_question"]["queue"] == ["Papier cadeau"]
+    assert "« Papier cadeau »" in _ask("Épicerie")["spoken_response"]
+    _ask("Entretien")
+    assert waiting_rows(sheet)[-2:] == [("Bougies", False), ("Papier cadeau", False)]
+
+
+def test_not_knowing_the_rayon_sets_the_article_aside(mode, sheet):
     _ask("Ajoute du papier cadeau")
 
     body = _ask("Euh je sais pas")
@@ -166,3 +198,60 @@ def test_undo_after_the_answer_removes_the_article(mode, sheet):
     assert waiting_rows(sheet) == [("Pain", False)]
     if mode == "agent":  # annulation exacte par le journal : le rayon appris est aussi oublié
         assert _ingredient_rows(sheet) == rows_before
+
+
+# --- Mode agent : la phrase sans rapport est confiée à Gemini ---------------------------------------------------
+
+@pytest.fixture
+def agent(monkeypatch, isolate_sqlite_database):
+    monkeypatch.setattr(settings, "nlu_mode", "agent")
+    set_sport_connector(SqlSportConnector(db_manager=isolate_sqlite_database))
+    set_rayon_suggester(FakeSuggester())
+    yield lambda *turns: set_agent_llm(ScriptedLLM(list(turns)))
+    get_session_manager().clear_all()
+    set_sport_connector(None)
+    set_agent_llm(None)
+
+
+def test_unrelated_sentence_is_answered_then_the_question_comes_back(agent, sheet):
+    agent(text_turn("Je n'ai pas la main sur la lumière."))
+    _ask("Ajoute du papier cadeau")
+
+    body = _ask("Allume la lumière du salon")
+
+    assert body["spoken_response"] == f"Je n'ai pas la main sur la lumière. {REPEATED}"
+    assert waiting_rows(sheet) == [("Pain", False)]
+
+
+def test_question_waits_while_otis_asks_something_else(agent, sheet):
+    """Deux questions à la fois : « non » répondrait à la mauvaise. Celle du rayon revient après."""
+    agent(text_turn("Quel jour ?"), text_turn("D'accord, on laisse."))
+    _ask("Ajoute du papier cadeau")
+
+    assert _ask("Prévois-moi un footing pour bientôt")["spoken_response"] == "Quel jour ?"
+    body = _ask("Non")
+
+    assert body["spoken_response"] == f"D'accord, on laisse. {REPEATED}"
+    assert waiting_rows(sheet) == [("Pain", False)]
+
+
+def test_rayon_said_in_a_full_sentence_closes_the_question(agent, sheet):
+    agent(call_turn({"name": "add_shopping_items", "args": {"articles": [{"nom": "Papier cadeau", "rayon": "Hygiène"}]}}))
+    _ask("Ajoute du papier cadeau")
+
+    body = _ask("Mon papier cadeau tu peux le mettre avec les trucs d'hygiène")
+
+    assert REPEATED not in body["spoken_response"]
+    assert waiting_rows(sheet) == [("Pain", False), ("Papier cadeau", False)]
+    assert "rayon_question" not in get_session_manager().get_session("rayon-test")
+
+
+def test_correcting_the_article_drops_the_misheard_one(agent, sheet):
+    """Journal de prod : l'article mal compris était ajouté quand même."""
+    agent(call_turn({"name": "add_shopping_items", "args": {"articles": [{"nom": "Lait"}]}}))
+    _ask("Ajoute du papier cadeau")
+
+    body = _ask("Non, j'ai dit du lait")
+
+    assert body["spoken_response"] == "D'accord, je n'ajoute pas Papier cadeau. J'ai ajouté Lait à la liste de courses."
+    assert waiting_rows(sheet) == [("Pain", False), ("Lait", False)]
