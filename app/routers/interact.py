@@ -37,7 +37,7 @@ from app.handlers.undo_handler import handle_undo_intent
 from app.handlers.assistant_handler import handle_assistant_intent
 from app.core.agent.action_trace import turn_actions
 from app.handlers.agent_handler import handle_agent_turn, handle_agent_undo, routes_to_agent, routes_to_agent_undo
-from app.handlers.rayon_question_handler import handle_rayon_reply, is_idle_reply
+from app.handlers.rayon_question_handler import handle_rayon_reply, resume_rayon_question
 from app.handlers.meal_follow_up import parse_meal_follow_up, remember_meal_question
 from app.handlers.task_handler import handle_simple_reminder
 
@@ -145,7 +145,7 @@ async def interact(
     expert_detailed = bool(session_ctx.pop("expert_detailed", False)) or (
         settings.nlu_mode == "agent" and is_deepen_request(normalized_query)
     )
-    if rayon_reply is not None and (rayon_reply.consumed or is_idle_reply(parsed, normalized_query)):
+    if rayon_reply is not None and rayon_reply.consumed:
         parsed, handled = rayon_reply.parsed, (rayon_reply.spoken, rayon_reply.data)
         rayon_reply = None
     # 2a. Mode agent (NLU_MODE=agent) : hors voie rapide, Gemini raisonne et agit via ses outils
@@ -268,8 +268,8 @@ async def interact(
         ]
 
     if rayon_reply is not None:
-        # Réponse sans rapport : articles mis de côté (rayon à trier), puis la nouvelle demande a été traitée.
-        spoken = f"{rayon_reply.spoken} {spoken}"
+        # Réponse sans rapport : la nouvelle demande a été traitée, puis la question du rayon est reposée.
+        spoken = await resume_rayon_question(rayon_reply, spoken, session_ctx, data, connector)
 
     # Mémorisation du tour dans l'historique de la session pour la continuité conversationnelle
     sess_mgr.record_turn(

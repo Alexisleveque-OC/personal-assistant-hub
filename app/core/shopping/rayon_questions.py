@@ -6,7 +6,10 @@ Logique unique pour la voie rapide regex (« ajoute X ») et l'outil agent `add_
 2. Réponse, interprétée par le code (sans LLM) :
    - un rayon (ou « Divers ») → enregistré dans « Ingredients_Rayons » puis article ajouté : question posée une fois ;
    - « non », « annule » → rien n'est ajouté ni enregistré (file d'attente comprise) ;
-   - autre chose → articles ajoutés et enregistrés sans rayon (à trier dans le classeur), la phrase reste à traiter.
+   - « je sais pas » → articles ajoutés et enregistrés sans rayon (à trier dans le classeur) ;
+   - correction (« non, j'ai dit… ») → rien n'est ajouté, la phrase reste à traiter ;
+   - autre chose → la phrase est traitée, puis la question reposée une fois (22/12) ; ignorée une 2e fois, l'article
+     est ajouté sans rayon.
 """
 import re
 import unicodedata
@@ -32,10 +35,12 @@ class PendingRayonQuestion(BaseModel):
     article: str = Field(min_length=1)
     suggestions: List[str] = Field(default_factory=list)
     queue: List[str] = Field(default_factory=list, description="Autres articles inconnus, demandés ensuite.")
+    relances: int = Field(0, description="Fois où la question a été reposée après une phrase sans rapport.")
+    en_pause: bool = Field(False, description="Otis attend la réponse à une autre question : celle-ci reviendra après.")
 
 
 class RayonReply(BaseModel):
-    kind: Literal["rayon", "cancel", "unrecognized"]
+    kind: Literal["rayon", "cancel", "unsure", "correction", "unrecognized"]
     rayon: Optional[str] = None
 
 
@@ -53,9 +58,12 @@ def _stem(word: str) -> str:
     return word[:-1] if len(word) > 3 and word[-1] in "sx" else word
 
 
+def _unaccented(text: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c)).lower()
+
+
 def _tokens(text: str) -> List[str]:
-    stripped = "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c))
-    return [_stem(w) for w in re.findall(r"[a-z0-9]+", stripped.lower())]
+    return [_stem(w) for w in re.findall(r"[a-z0-9]+", _unaccented(text))]
 
 
 def _words(text: str) -> frozenset:
@@ -71,6 +79,13 @@ _FIRST = _words("premier première premiere")
 _SECOND = _words("deuxième deuxieme second seconde")
 _CANCEL_WORDS = _words("non annule annuler laisse tomber oublie rien stop")
 _CANCEL_ANCHORS = _words("non annule annuler tomber oublie rien stop")
+_UNSURE = re.compile(r"\bsais pas\b|\bpeu importe\b|\bcomme tu veux\b|\baucune idee\b|\bn importe\b")
+_UNSURE_MAX_WORDS = 7  # au-delà, la phrase contient sans doute une vraie demande
+_CORRECTION = re.compile(
+    r"^(?:euh |mais )*non\b|\bj ai dit\b|\bje voulais\b|\bpas (?:du tout )?(?:ca|ce que)\b|\blaisse tomber\b"
+    r"|(?<!n )\boublie\b(?! pas)"
+)
+_MAX_REPEATS = 1
 _CANCEL_FILLER = _words("pas la peine merci c est bon ça ca")
 
 
@@ -94,6 +109,11 @@ def interpret_reply(reply: str, rayons: Sequence[str], suggestions: Sequence[str
 
     if words & _CANCEL_ANCHORS and words <= _CANCEL_WORDS | _CANCEL_FILLER | _FILLER:
         return RayonReply(kind="cancel")
+    plain = " ".join(re.findall(r"[a-z0-9]+", _unaccented(reply)))
+    if _UNSURE.search(plain) and len(plain.split()) <= _UNSURE_MAX_WORDS:
+        return RayonReply(kind="unsure")
+    if _CORRECTION.search(plain):
+        return RayonReply(kind="correction")
     return RayonReply(kind="unrecognized")
 
 
@@ -123,6 +143,12 @@ def question_text(pending: PendingRayonQuestion) -> str:
     return f"{start} dans quel rayon je le range ?"
 
 
+def repeated_question_text(pending: PendingRayonQuestion) -> str:
+    if len(pending.suggestions) >= 2:
+        return f"Et « {pending.article} », je le range en {pending.suggestions[0]} ou en {pending.suggestions[1]} ?"
+    return f"Et « {pending.article} », dans quel rayon je le range ?"
+
+
 def _join(names: Sequence[str]) -> str:
     return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} et {names[-1]}"
 
@@ -144,14 +170,17 @@ class RayonQuestions:
         articles = [pending.article, *pending.queue]
         result = interpret_reply(reply, self.connector.get_available_rayons(), pending.suggestions)
 
-        if result.kind == "cancel":
-            return RayonAnswer(spoken=f"D'accord, je n'ajoute pas {_join(articles)}.", consumed=True)
-        if result.kind == "unrecognized":
+        if result.kind in ("cancel", "correction"):
+            return RayonAnswer(spoken=f"D'accord, je n'ajoute pas {_join(articles)}.", consumed=result.kind == "cancel")
+        if result.kind == "unrecognized" and pending.relances < _MAX_REPEATS:
+            waiting = pending.model_copy(update={"relances": pending.relances + 1})
+            return RayonAnswer(spoken="", next_question=waiting, consumed=False)
+        if result.kind != "rayon":
             added, undos = learn_and_add(self.connector, {name: "" for name in articles})
             pronoun = "leur" if len(articles) > 1 else "son"
             return RayonAnswer(
                 spoken=f"J'ai ajouté {_join(articles)}, {pronoun} rayon sera à trier plus tard dans votre sheet.",
-                added=added, undos=undos, consumed=False,
+                added=added, undos=undos, consumed=result.kind == "unsure",
             )
 
         added, undos = learn_and_add(self.connector, {pending.article: result.rayon})

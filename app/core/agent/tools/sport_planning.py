@@ -1,7 +1,8 @@
 """Outil agent de planning hebdomadaire : le coach Gemini propose, les séances sont créées sans rien écraser."""
 from datetime import date as dt_date
+from datetime import timedelta
 import logging
-from typing import List, Optional, Protocol
+from typing import List, Literal, Optional, Protocol, Tuple
 
 from pydantic import BaseModel, Field
 
@@ -27,8 +28,13 @@ class WeeklyCoach(Protocol):
 
 
 class PlanWeekArgs(StrictArgs):
-    semaine: Optional[int] = Field(None, ge=1, le=53, description="Semaine ISO visée (par défaut : semaine courante ou suivante).")
-    annee: Optional[int] = Field(None, ge=2000, le=2100)
+    # Pas de numéro de semaine : Gemini se trompait (« la semaine prochaine » planifiait la semaine en cours).
+    semaine: Optional[Literal["en_cours", "prochaine"]] = Field(
+        None, description="prochaine : « la semaine prochaine » ; en_cours : « cette semaine » ; vide si rien n'est dit.",
+    )
+    jour_de_la_semaine: Optional[dt_date] = Field(
+        None, description="Seulement pour une semaine plus lointaine (« la semaine du 11 ») : un jour de cette semaine.",
+    )
     consignes: Optional[str] = Field(None, description="Souhaits de l'utilisateur pour la semaine, en français.")
 
 
@@ -63,10 +69,22 @@ class WeeklyPlanningTool:
         self.sport_tools = sport_tools
         self.coach = coach
 
+    def _iso_week(self, args: PlanWeekArgs) -> Tuple[Optional[int], Optional[int]]:
+        """(semaine, année) ISO visées ; vides : le coach choisit la semaine en cours, ou la suivante le dimanche."""
+        if args.semaine is not None:
+            day = self.sport_tools.today() + timedelta(weeks=1 if args.semaine == "prochaine" else 0)
+        elif args.jour_de_la_semaine is not None:
+            day = args.jour_de_la_semaine
+        else:
+            return None, None
+        iso = day.isocalendar()
+        return iso.week, iso.year
+
     async def plan_weekly_training(self, args: PlanWeekArgs) -> WeeklyPlanResult:
+        week, year = self._iso_week(args)
         try:
             proposal = await self.coach.plan_weekly_training(
-                query=args.consignes or "", target_week=args.semaine, target_year=args.annee,
+                query=args.consignes or "", target_week=week, target_year=year,
             )
         except Exception as exc:
             logger.error(f"Planning hebdomadaire : échec du coach ({exc})", exc_info=True)

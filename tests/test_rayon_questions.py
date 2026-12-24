@@ -80,9 +80,22 @@ def test_cancel_replies(reply):
     assert interpret_reply(reply, RAYONS, ["Entretien", "Épicerie"]).kind == "cancel"
 
 
-@pytest.mark.parametrize("reply", ["je sais pas", "qu'est-ce qu'on mange ce soir ?", "le premier"])
+@pytest.mark.parametrize("reply", ["qu'est-ce qu'on mange ce soir ?", "le premier", "Tu es Otis", "N'oublie pas le lait"])
 def test_other_replies_are_unrecognized(reply):
     assert interpret_reply(reply, RAYONS, []).kind == "unrecognized"
+
+
+@pytest.mark.parametrize("reply", ["je sais pas", "Euh je ne sais pas", "peu importe", "comme tu veux", "aucune idée"])
+def test_not_knowing_is_an_answer(reply):
+    assert interpret_reply(reply, RAYONS, ["Entretien", "Épicerie"]).kind == "unsure"
+
+
+@pytest.mark.parametrize("reply", [
+    "J'ai dit emmental et camembert", "Non, ajoute plutôt du lait", "c'est pas du tout ce que j'ai demandé",
+    "laisse tomber et donne-moi la liste",
+])
+def test_contesting_the_article_is_a_correction(reply):
+    assert interpret_reply(reply, RAYONS, ["Entretien", "Épicerie"]).kind == "correction"
 
 
 # --- Question --------------------------------------------------------------------------------------------------
@@ -158,15 +171,20 @@ async def test_cancel_adds_and_saves_nothing_including_the_queue(connector, shee
 
 
 @pytest.mark.asyncio
-async def test_unrecognized_reply_sets_the_articles_aside_to_be_sorted_in_the_sheet(connector, sheet):
+async def test_unrelated_reply_keeps_the_question_once_then_sets_the_articles_aside(connector, sheet):
+    questions = RayonQuestions(connector, FakeSuggester())
     pending = PendingRayonQuestion(article="Papier cadeau", queue=["Bougies"])
 
-    answer = await RayonQuestions(connector, FakeSuggester()).answer("qu'est-ce qu'on mange ce soir ?", pending)
+    first = await questions.answer("qu'est-ce qu'on mange ce soir ?", pending)
+    assert not first.consumed and first.spoken == "" and first.added == []
+    assert first.next_question == pending.model_copy(update={"relances": 1})
+    assert waiting_rows(sheet) == [("Pain", False)]
 
-    assert not answer.consumed and answer.next_question is None
+    second = await questions.answer("et demain ?", first.next_question)
+    assert not second.consumed and second.next_question is None
     assert _ingredient_rows(sheet)[-2:] == [("Papier cadeau", ""), ("Bougies", "")]
     assert waiting_rows(sheet)[-2:] == [("Papier cadeau", False), ("Bougies", False)]
-    assert answer.spoken == "J'ai ajouté Papier cadeau et Bougies, leur rayon sera à trier plus tard dans votre sheet."
+    assert second.spoken == "J'ai ajouté Papier cadeau et Bougies, leur rayon sera à trier plus tard dans votre sheet."
     assert connector.resolve_rayon("Bougies") == ("Divers", None)
 
 

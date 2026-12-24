@@ -10,13 +10,11 @@ from app.core.agent.undo import UndoJournal
 from app.core.database import get_database_manager
 from app.core.llm.rayon_suggester import get_rayon_suggester
 from app.core.models import IntentType, ParsedIntent
-from app.core.shopping.rayon_questions import RAYON_QUESTION_KEY, PendingRayonQuestion, RayonAnswer, RayonQuestions
+from app.core.shopping.rayon_questions import (
+    RAYON_QUESTION_KEY, PendingRayonQuestion, RayonAnswer, RayonQuestions, repeated_question_text,
+)
 
 logger = logging.getLogger(__name__)
-
-# Réponse sans rapport et trop courte pour être une vraie demande (« euh je sais pas ») : rien d'autre à traiter.
-_IDLE_REPLY_MAX_WORDS = 4
-_IDLE_INTENTS = frozenset({IntentType.UNKNOWN, IntentType.SMALL_TALK})
 
 
 class RayonReplyOutcome(BaseModel):
@@ -24,6 +22,7 @@ class RayonReplyOutcome(BaseModel):
     spoken: str
     data: Dict[str, Any]
     consumed: bool
+    waiting: Optional[PendingRayonQuestion] = None  # phrase sans rapport : question à reposer après l'avoir traitée
 
 
 def unknown_articles(connector: Any, items: Sequence[str]) -> List[str]:
@@ -56,6 +55,12 @@ async def handle_rayon_reply(
         logger.warning(f"Question de rayon pour « {pending.article} » abandonnée : classeur Repas & Courses indisponible.")
         return None
 
+    if pending.en_pause:  # la phrase répond à l'autre question d'Otis, pas à celle du rayon
+        return RayonReplyOutcome(
+            parsed=ParsedIntent(intent=IntentType.UNKNOWN, confidence=0.0, parameters={}, raw_query=query),
+            spoken="", data={}, consumed=False, waiting=pending.model_copy(update={"en_pause": False}),
+        )
+
     answer = await RayonQuestions(connector, get_rayon_suggester()).answer(query, pending)
     data: Dict[str, Any] = {}
     if answer.added:
@@ -63,7 +68,7 @@ async def handle_rayon_reply(
         batch_id = _journalize(session_id, session_ctx, answer)
         if batch_id is not None:
             data["undo_batch_id"] = batch_id  # annulable depuis « Dernières actions »
-    if answer.next_question:
+    if answer.next_question and answer.consumed:
         session_ctx[RAYON_QUESTION_KEY] = data["rayon_question"] = answer.next_question.model_dump()
     rayon = answer.added[0].rayon if answer.added and answer.consumed else None
     return RayonReplyOutcome(
@@ -71,11 +76,44 @@ async def handle_rayon_reply(
         spoken=answer.spoken,
         data=data,
         consumed=answer.consumed,
+        waiting=None if answer.consumed else answer.next_question,
     )
 
 
-def is_idle_reply(parsed: ParsedIntent, query: str) -> bool:
-    return parsed.intent in _IDLE_INTENTS and len(query.split()) <= _IDLE_REPLY_MAX_WORDS
+async def resume_rayon_question(
+    reply: RayonReplyOutcome, spoken: str, session_ctx: Dict[str, Any], data: Dict[str, Any], connector: Any,
+) -> str:
+    """Après une phrase sans rapport avec la question de rayon : réponse complète à dire, question reposée comprise."""
+    if reply.waiting is not None:
+        question = await _question_to_repeat(reply.waiting, spoken, session_ctx, connector)
+        if RAYON_QUESTION_KEY in session_ctx:
+            data[RAYON_QUESTION_KEY] = session_ctx[RAYON_QUESTION_KEY]
+        return f"{spoken} {question}".strip()
+    return f"{reply.spoken} {spoken}"
+
+
+async def _question_to_repeat(
+    waiting: PendingRayonQuestion, spoken: str, session_ctx: Dict[str, Any], connector: Any,
+) -> str:
+    """Remet la question en session et retourne son texte, vide si elle est réglée ou doit attendre."""
+    # La phrase a pu donner le rayon elle-même (« mets le papier cadeau en hygiène »).
+    articles = unknown_articles(connector, [waiting.article, *waiting.queue])
+    if not articles:
+        return ""
+    newer = session_ctx.get(RAYON_QUESTION_KEY)
+    if newer:  # la phrase contenait un autre article inconnu, déjà demandé : l'ancien passe après
+        asked = PendingRayonQuestion.model_validate(newer)
+        known = {asked.article, *asked.queue}
+        queue = asked.queue + [a for a in articles if a not in known]
+        session_ctx[RAYON_QUESTION_KEY] = asked.model_copy(update={"queue": queue}).model_dump()
+        return ""
+    if articles[0] != waiting.article:
+        return await ask_rayon_question(articles, session_ctx, connector)
+    otis_asks = spoken.rstrip().endswith("?")
+    session_ctx[RAYON_QUESTION_KEY] = waiting.model_copy(
+        update={"queue": articles[1:], "en_pause": otis_asks},
+    ).model_dump()
+    return "" if otis_asks else repeated_question_text(waiting)
 
 
 def _journalize(session_id: str, session_ctx: Dict[str, Any], answer: RayonAnswer) -> Optional[int]:

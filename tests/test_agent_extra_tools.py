@@ -62,10 +62,10 @@ async def test_weekly_plan_creates_future_sessions_and_skips_past_or_busy_days(d
     ))
 
     execution = await _registry(sport_tools, coach).execute(
-        "plan_weekly_training", {"semaine": 43, "consignes": "pas de renfo le jeudi"},
+        "plan_weekly_training", {"semaine": "en_cours", "consignes": "pas de renfo le jeudi"},
     )
 
-    assert coach.calls == [("pas de renfo le jeudi", 43, None)]
+    assert coach.calls == [("pas de renfo le jeudi", 43, 2026)]
     assert execution.error is None
     created = execution.response["created"]
     assert [(s["date"], s["type_seance"], s["statut"]) for s in created] == [("2026-10-24", "Sortie Longue", "Prévu")]
@@ -152,3 +152,21 @@ async def test_note_on_previous_exchange_without_history_keeps_only_the_summary(
     content = await _save(db, [], content="Rien avant.", inclure_dernier_echange=True)
 
     assert content == "Rien avant."
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("today, args, expected", [
+    (date(2026, 12, 22), {"semaine": "prochaine"}, (53, 2026)),
+    (date(2026, 12, 29), {"semaine": "prochaine"}, (1, 2027)),  # changement d'année
+    (date(2026, 12, 27), {"semaine": "prochaine"}, (53, 2026)),  # dimanche
+    (date(2026, 12, 22), {"semaine": "en_cours"}, (52, 2026)),
+    (date(2026, 12, 22), {"jour_de_la_semaine": "2027-01-11"}, (2, 2027)),
+    (date(2026, 12, 22), {}, (None, None)),
+])
+async def test_target_week_is_computed_by_the_application(db, today, args, expected):
+    """Vrai Gemini, 22/12 : « la semaine prochaine » planifiait la semaine en cours."""
+    coach = FakeCoach(_proposal())
+    tools = SportTools(SqlSportConnector(db_manager=db), today=lambda: today)
+    execution = await _registry(tools, coach).execute("plan_weekly_training", args)
+    assert execution.error is None
+    assert coach.calls[0][1:] == expected
