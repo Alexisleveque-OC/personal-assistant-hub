@@ -6,9 +6,9 @@ on:
   workflow_dispatch:
     inputs:
       suite:
-        description: "Scénarios : démo vidéo ou fiabilité (défauts vus en prod)"
+        description: "Scénarios : démo vidéo, fiabilité (défauts vus en prod) ou temps de réponse du coach sportif"
         type: choice
-        options: [demo, fiabilite]
+        options: [demo, fiabilite, mesure-coach]
         default: demo
       runs:
         description: "Passages par scénario"
@@ -52,6 +52,7 @@ jobs:
           RUNS: ${{ inputs.runs }}
           SANS_VOIE_RAPIDE: ${{ inputs.sans_voie_rapide }}
         run: |
+          if [ "$SUITE" = "mesure-coach" ]; then exec python scripts/bench_sport_coach.py --runs "$RUNS"; fi
           args=(--suite "$SUITE" --runs "$RUNS")
           if [ "$SANS_VOIE_RAPIDE" = "true" ]; then args+=(--sans-voie-rapide); fi
           python scripts/eval_demo_scenarios.py "${args[@]}"
