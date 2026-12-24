@@ -55,30 +55,33 @@ async def bench(runs: int, levels: Sequence[str]) -> List[str]:
         except InterruptedError:
             pass
 
-    lines = []
-    for model in await client.premium_candidate_models():
+    async def measure(model: str) -> List[str]:
+        lines = []
         for level in levels:
+            config: Dict[str, Any] = {
+                "temperature": 0.2, "response_mime_type": "application/json", "response_schema": GEMINI_WEEKLY_PLAN_SCHEMA,
+            }
+            if level != "défaut":
+                config["thinkingConfig"] = {"thinkingLevel": level}
+            payload = {"contents": [{"role": "user", "parts": [{"text": prompts[0]}]}], "generationConfig": config}
             for _ in range(runs):
-                config: Dict[str, Any] = {
-                    "temperature": 0.2, "response_mime_type": "application/json",
-                    "response_schema": GEMINI_WEEKLY_PLAN_SCHEMA,
-                }
-                if level != "défaut":
-                    config["thinkingConfig"] = {"thinkingLevel": level}
                 start = time.perf_counter()
                 try:
                     async with httpx.AsyncClient(timeout=_TIMEOUT_SECONDS) as http:
                         response = await http.post(
                             f"{GEMINI_API_BASE_URL}/models/{model}:generateContent",
-                            headers={"x-goog-api-key": client.api_key},
-                            json={"contents": [{"role": "user", "parts": [{"text": prompts[0]}]}], "generationConfig": config},
+                            headers={"x-goog-api-key": client.api_key}, json=payload,
                         )
                     outcome = _describe(response.status_code, response.json())
                 except httpx.HTTPError as exc:
                     outcome = type(exc).__name__
                 lines.append(f"{model:<28} {level:<8} {time.perf_counter() - start:5.1f} s   {outcome}")
                 print(lines[-1], flush=True)
-    return lines
+        return lines
+
+    # En parallèle : chaque modèle a son propre quota.
+    measured = await asyncio.gather(*(measure(model) for model in await client.premium_candidate_models()))
+    return [line for lines in measured for line in lines]
 
 
 def _describe(status: int, body: Dict[str, Any]) -> str:
