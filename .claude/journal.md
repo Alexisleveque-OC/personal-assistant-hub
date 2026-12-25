@@ -18,7 +18,7 @@
 - Actions GitHub sur Node 20 (déprécié) : à mettre à jour.
 
 ## À faire
-- [ ] PR « correction de tâche » et PR #15 « derniers trophées » : merge, test final. (PR #14 « semaine de sport rapide » mergée le 25/12.)
+- [ ] PR #17 « déploiements en file » puis PR « notifications de trophées » : merge, test final. (PR #14, #15 et #16 mergées le 25/12, en prod.)
 - [ ] Planning de la semaine : un jour refusé (« je ne peux pas courir lundi ») n'est pas toujours respecté (1 échec sur 5 le 25/12, vrai Gemini) ; à garantir par l'application.
 - [ ] Otis fiable, étape 1 (PR #12 mergée le 22/12) : relire `claim_check` dans le journal de prod après une ou deux semaines.
 - [ ] PR #11 « barre de saisie » (mergée le 22/12) : gestes de la PR sur le téléphone.
@@ -26,13 +26,19 @@
 - [ ] Cloud Run : vérifier que le tag `pr-2` (révision 00088) est supprimé (son adresse démarrerait une seconde instance sur la même base Litestream). Proposé à Alexis, pas fait : étape `update-traffic --to-latest` dans `deploy.yml`.
 - [ ] PR #8 (expert Claude seulement sur « approfondis », outils sport/recettes de l'expert, courses, carnet de démo) : merge, gestes de la PR ; relancer le workflow « Évaluation démo vidéo ».
 - [ ] Démo CV : après merge, lancer le workflow « Évaluation démo vidéo » (10 passages) et reporter les taux dans `ROADMAP.md` ; si repas ou sport (Gemini) ne sont pas à 10/10, corriger le tour fautif ; répéter les gestes de la PR sur le téléphone avant de filmer.
-- [ ] Notifications push au déblocage d'un trophée, demandées par Alexis le 25/12 ; accord attendu sur la table SQLite des abonnements, la dépendance et la clé (l'annonce orale et le toast existent depuis la démo) ; rendre le système de trophées plus clair.
+- [ ] Rendre le système de trophées plus clair.
 - [ ] Fiabiliser la compréhension des commandes : (faits le 22/12 : étape 1, actions annoncées à tort ; étape 2, question du rayon et semaine visée par le planning) ; lecture de capture sport : attend les modèles saturés tour à tour, comme le planning avant le 24/12.
 - [ ] Vérifier que les retours « Journal & feedback » s'enregistrent en prod (aucun lu le 17/12).
 - [ ] Refonte UX/UI mobile (navigation pénible), sans look « premium IA ».
 - [ ] Mettre à jour les actions GitHub (Node 20 déprécié).
 
 ## Historique des sessions
+### 2026-12-25 22:00 — Notifications push des trophées ; déploiements en file
+- Constat : #15 et #16 mergées à 18 s d'écart, déploiements en parallèle ; le plus ancien a fini en dernier et a écrasé la nouvelle version. Déploiement de `main` relancé, prod vérifiée (cache v68).
+- Fait : PR #17, `concurrency` sur tout `deploy.yml`. Notifications (standard Web Push) : interrupteur dans Réglages, notification d'essai à l'activation, envoi à chaque trophée débloqué (formulaire, modification, capture, voix) ; toucher ouvre l'écran Trophées.
+- Décisions : (Alexis) table, bibliothèque `pywebpush` et clé d'envoi dans la base ; (agent) deux petites tables `push_subscriptions` et `push_vapid_key`, message gardé 7 jours si le téléphone est éteint, notification même pendant une conversation avec Otis.
+- Vigilance : ne jamais supprimer `push_vapid_key` (les téléphones devraient se réabonner).
+- Suite : test réel sur le téléphone ; jour refusé dans le planning.
 ### 2026-12-25 18:00 — « Non, je voulais… » corrige la tâche mal comprise ; derniers trophées
 - Fait : outil `correct_last_task` (remplace la tâche tout juste ajoutée, garde ce qui n'est pas corrigé) ; une phrase de correction ne passe plus par la voie rapide (elle lisait la liste de courses sans rien corriger) ; tâche créée au lieu d'un article → annulée puis article ajouté. Vrai Gemini : 20/20 sur les 4 nouveaux scénarios. PR #15 à part : les 5 derniers trophées débloqués en haut de l'écran Trophées.
 - Décisions : (agent) seule la toute dernière action, de moins de 10 minutes et non annulée, peut être corrigée ; « annule ça » après une correction supprime la tâche corrigée sans remettre l'ancienne.

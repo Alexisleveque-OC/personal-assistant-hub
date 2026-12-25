@@ -1,4 +1,5 @@
 """Router FastAPI pour l'analyse NLU et l'interaction conversationnelle universelle."""
+import asyncio
 import json
 import logging
 import time
@@ -28,6 +29,7 @@ from app.core.session_manager import get_session_manager
 from app.core.agent.tools.meals_models import ShoppingAddedUndo
 from app.core.agent.undo import UndoJournal
 from app.core.expert.deepen import is_deepen_request
+from app.core.trophy_push import push_new_trophies
 from app.core.trophy_watch import TrophyWatch, trophy_announcement
 from app.handlers.meals_handler import handle_meals_intent
 from app.handlers.sport_handler import handle_sport_intent
@@ -266,6 +268,11 @@ async def interact(
         data["trophees_debloques"] = [
             {"id": b.id, "title": b.title, "description": b.description, "icon": b.icon} for b in new_trophies
         ]
+        # Notification aussi : l'annonce orale passe inaperçue quand le téléphone n'est pas regardé.
+        if background_tasks is not None:
+            background_tasks.add_task(push_new_trophies, new_trophies)
+        else:
+            await asyncio.to_thread(push_new_trophies, new_trophies)
 
     if rayon_reply is not None:
         # Réponse sans rapport : la nouvelle demande a été traitée, puis la question du rayon est reposée.

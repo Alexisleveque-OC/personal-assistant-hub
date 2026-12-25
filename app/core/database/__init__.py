@@ -9,8 +9,9 @@ Gère la persistance locale haute performance (< 1ms, mode WAL) :
 - Lots d'annulation de l'agent (agent_undo_batches)
 - Consommation de l'API payante Claude (llm_usage)
 - Noms de catégorie budget appris à la voix (budget_category_aliases)
+- Téléphones abonnés aux notifications et clé d'envoi (push_subscriptions, push_vapid_key)
 
-Un module par domaine (conversation, notes, learnings, sport, llm_usage, budget_aliases), assemblés ici dans DatabaseManager.
+Un module par domaine (conversation, notes, learnings, sport, llm_usage, budget_aliases, push), assemblés ici dans DatabaseManager.
 """
 import logging
 from typing import Optional
@@ -20,12 +21,13 @@ from app.core.database.conversation import ConversationStore
 from app.core.database.learnings import LearningsStore
 from app.core.database.llm_usage import LlmUsageStore
 from app.core.database.notes import NotesStore
+from app.core.database.push import PushStore
 from app.core.database.sport import SportStore
 
 logger = logging.getLogger(__name__)
 
 
-class DatabaseManager(ConversationStore, LearningsStore, NotesStore, SportStore, LlmUsageStore, BudgetAliasStore):
+class DatabaseManager(ConversationStore, LearningsStore, NotesStore, SportStore, LlmUsageStore, BudgetAliasStore, PushStore):
     """Gestionnaire de persistance SQLite avec mode WAL et pragma haute performance."""
 
     def init_db(self) -> None:
@@ -45,6 +47,7 @@ class DatabaseManager(ConversationStore, LearningsStore, NotesStore, SportStore,
             self._create_sport_schema(cursor)
             self._create_llm_usage_schema(cursor)
             self._create_budget_aliases_schema(cursor)
+            self._create_push_schema(cursor)
 
         logger.info(f"Base de données SQLite initialisée avec succès : {self.db_path} (mode WAL)")
 

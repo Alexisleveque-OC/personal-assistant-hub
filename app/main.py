@@ -32,6 +32,7 @@ from app.routers.pwa import router as pwa_router, mount_static_files
 from app.routers.wake_word import router as wake_word_router
 from app.routers.tasks import router as tasks_router
 from app.routers.budget import router as budget_router
+from app.routers.push import router as push_router
 from app.routers.budget_swile import router as budget_swile_router
 
 
@@ -143,6 +144,7 @@ app.include_router(sport_router)
 app.include_router(sport_screenshot_router)
 app.include_router(strava_router)
 app.include_router(second_brain_router)
+app.include_router(push_router)
 app.include_router(home_router)
 app.include_router(pwa_router)
 app.include_router(wake_word_router)

@@ -300,3 +300,51 @@ def test_latest_trophies_are_listed_on_top_of_the_trophies_sheet(page, base_url,
         assert "25 déc." in rows.first.inner_text()
     finally:
         db.delete_sport_session(session_id)
+
+
+def test_push_message_reaches_the_real_service_worker_and_settings_switch_is_usable(browser, base_url):
+    """Vrai message push (injecté par Chromium, sans réseau) et vrai service worker.
+
+    On observe ce que le worker demande d'afficher : l'affichage lui-même dépend du système (refusé par le Chromium
+    allégé, rien de listé sur la machine de CI).
+    """
+    context = browser.new_context(viewport={"width": 390, "height": 844}, locale="fr-FR")
+    context.add_init_script("Object.defineProperty(Notification, 'permission', { get: () => 'default' });")
+    try:
+        tab = context.new_page()
+        with context.expect_event("serviceworker") as started:
+            tab.goto(f"{base_url}/app")
+        worker = started.value
+        worker.evaluate("""async () => {
+          while (self.registration.active?.state !== "activated") await new Promise((r) => setTimeout(r, 50));
+          self.shown = [];
+          self.registration.showNotification = async (title, options) => { self.shown.push([title, options.body, options.data.url]); };
+        }""")
+        tab.wait_for_selector("#view-home.active")
+        cdp = context.new_cdp_session(tab)
+        with_registration = []
+        cdp.on("ServiceWorker.workerRegistrationUpdated", lambda e: with_registration.extend(e["registrations"]))
+        cdp.send("ServiceWorker.enable")
+        deadline = time.monotonic() + 10
+        while not with_registration and time.monotonic() < deadline:
+            tab.wait_for_timeout(50)
+        cdp.send("ServiceWorker.deliverPushMessage", {
+            "origin": base_url, "registrationId": with_registration[0]["registrationId"],
+            "data": json.dumps({"title": "🏆 Trophée débloqué", "body": "Lutin", "url": "/app?action=sport_gamification", "tag": "t"}),
+        })
+        shown = worker.evaluate("""async () => {
+          for (let i = 0; i < 100 && !self.shown.length; i += 1) await new Promise((r) => setTimeout(r, 50));
+          return self.shown;
+        }""")
+        assert shown == [["🏆 Trophée débloqué", "Lutin", "/app?action=sport_gamification"]]
+
+        tab.goto(f"{base_url}/app")
+        tab.wait_for_selector("#view-home.active")
+        tab.click("#btn-open-drawer")
+        tab.wait_for_selector("#drawer.is-open")
+        tab.click('[data-section="reglages"]')
+        _wait_open(tab, "view-settings")
+        toggle = tab.locator("#push-toggle")
+        assert toggle.is_enabled() and not toggle.is_checked()
+    finally:
+        context.close()

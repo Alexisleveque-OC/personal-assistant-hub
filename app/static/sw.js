@@ -1,4 +1,4 @@
-const CACHE_NAME = "pah-pwa-cache-v68";
+const CACHE_NAME = "pah-pwa-cache-v69";
 const ASSETS_TO_CACHE = [
   "/app",
   "/static/styles/hub.css",
@@ -23,6 +23,8 @@ const ASSETS_TO_CACHE = [
   "/static/js/api/second_brain.js",
   "/static/js/api/tasks.js",
   "/static/js/api/budget.js",
+  "/static/js/api/push.js",
+  "/static/js/push_notifications.js",
   "/static/js/toast.js",
   "/static/js/trophy_toast.js",
   "/static/js/tts.js",
@@ -156,6 +158,31 @@ self.addEventListener("fetch", (event) => {
       }).catch(() => cachedResponse);
 
       return cachedResponse || fetchPromise;
+    })
+  );
+});
+
+// Notifications push (trophée débloqué). Le navigateur exige qu'une notification soit affichée à chaque message reçu.
+self.addEventListener("push", (event) => {
+  const message = event.data ? event.data.json() : { title: "Otis", body: "Du nouveau dans l'application." };
+  event.waitUntil(self.registration.showNotification(message.title, {
+    body: message.body,
+    icon: "/static/icons/icon-192.png",
+    tag: message.tag || undefined,
+    data: { url: message.url || "/app" },
+  }));
+});
+
+// Toucher la notification : l'application déjà ouverte est réutilisée, sinon elle est lancée.
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = event.notification.data.url;
+  event.waitUntil(
+    self.clients.matchAll({ type: "window" }).then(async (tabs) => {
+      const tab = tabs.find((t) => new URL(t.url).pathname === "/app");
+      if (!tab) return self.clients.openWindow(url);
+      const shown = await tab.navigate(url);
+      return (shown || tab).focus();
     })
   );
 });

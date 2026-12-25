@@ -15,7 +15,7 @@ from app.core.security import verify_api_key
 from app.core.sport_screenshot_import import ScreenshotImportError, import_screenshot_session
 from app.core.vision.sport_vision_service import VisionServiceUnavailableError, get_sport_vision_service
 from app.connectors.sheets.sport_models import SportSessionStatus
-from app.routers.sport import get_sport_connector_dep
+from app.routers.sport import get_sport_connector_dep, notify_new_trophies
 
 logger = logging.getLogger(__name__)
 
@@ -31,6 +31,7 @@ DATE_MISSING_ERROR_HEADERS = {"X-Error-Code": "screenshot_date_missing"}
 
 @router.post(
     "/import-screenshot",
+    dependencies=[Depends(notify_new_trophies)],
     summary="Importe et extrait les métriques d'une séance depuis une capture d'écran via Gemini Vision",
 )
 async def import_sport_screenshot(
