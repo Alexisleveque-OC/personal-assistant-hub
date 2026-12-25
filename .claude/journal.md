@@ -37,7 +37,7 @@
 - Constat : #15 et #16 mergées à 18 s d'écart, déploiements en parallèle ; le plus ancien a fini en dernier et a écrasé la nouvelle version. Déploiement de `main` relancé, prod vérifiée (cache v68).
 - Fait : PR #17, `concurrency` sur tout `deploy.yml`. Notifications (standard Web Push) : interrupteur dans Réglages, notification d'essai à l'activation, envoi à chaque trophée débloqué (formulaire, modification, capture, voix) ; toucher ouvre l'écran Trophées.
 - Décisions : (Alexis) table, bibliothèque `pywebpush` et clé d'envoi dans la base ; (agent) deux petites tables `push_subscriptions` et `push_vapid_key`, message gardé 7 jours si le téléphone est éteint, notification même pendant une conversation avec Otis.
-- Vigilance : ne jamais supprimer `push_vapid_key` (les téléphones devraient se réabonner). Le test E2E des notifications exige le Chromium complet (`channel="chromium"`).
+- Vigilance : ne jamais supprimer `push_vapid_key` (les téléphones devraient se réabonner).
 - Suite : test réel sur le téléphone ; jour refusé dans le planning.
 ### 2026-12-25 18:00 — « Non, je voulais… » corrige la tâche mal comprise ; derniers trophées
 - Fait : outil `correct_last_task` (remplace la tâche tout juste ajoutée, garde ce qui n'est pas corrigé) ; une phrase de correction ne passe plus par la voie rapide (elle lisait la liste de courses sans rien corriger) ; tâche créée au lieu d'un article → annulée puis article ajouté. Vrai Gemini : 20/20 sur les 4 nouveaux scénarios. PR #15 à part : les 5 derniers trophées débloqués en haut de l'écran Trophées.
