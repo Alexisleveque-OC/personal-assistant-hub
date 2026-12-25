@@ -31,7 +31,7 @@ class FakeCoach:
     def __init__(self, proposal=None, error: Exception = None):
         self.proposal, self.error, self.calls = proposal, error, []
 
-    async def plan_weekly_training(self, query: str = "", target_week=None, target_year=None):
+    async def plan_weekly_training(self, query: str = "", target_week=None, target_year=None, limits=None):
         self.calls.append((query, target_week, target_year))
         if self.error:
             raise self.error
