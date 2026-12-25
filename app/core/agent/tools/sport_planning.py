@@ -6,7 +6,7 @@ from typing import List, Literal, Optional, Protocol, Tuple
 
 from pydantic import BaseModel, Field
 
-from app.connectors.sheets.sport_models import SportSessionType, SportWeeklyPlanProposal
+from app.connectors.sheets.sport_models import SportPlannedSessionProposal, SportSessionType, SportWeeklyPlanProposal
 from app.core.agent.tool_registry import AgentTool
 from app.core.agent.tools.sport_models import (
     WEEKDAYS_FR,
@@ -17,13 +17,18 @@ from app.core.agent.tools.sport_models import (
     StrictArgs,
 )
 from app.core.agent.tools.sport_tools import SportToolError, SportTools
+from app.core.sport_day_limits import DayLimits
 
 logger = logging.getLogger(__name__)
+
+Weekday = Literal["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
+HARD_RUNS = (SportSessionType.FRACTIONNE, SportSessionType.SORTIE_LONGUE)  # jamais deux jours de suite si possible
 
 
 class WeeklyCoach(Protocol):
     async def plan_weekly_training(
-        self, query: str = "", target_week: Optional[int] = None, target_year: Optional[int] = None
+        self, query: str = "", target_week: Optional[int] = None, target_year: Optional[int] = None,
+        limits: DayLimits = DayLimits(),
     ) -> SportWeeklyPlanProposal: ...
 
 
@@ -35,7 +40,20 @@ class PlanWeekArgs(StrictArgs):
     jour_de_la_semaine: Optional[dt_date] = Field(
         None, description="Seulement pour une semaine plus lointaine (« la semaine du 11 ») : un jour de cette semaine.",
     )
-    consignes: Optional[str] = Field(None, description="Souhaits de l'utilisateur pour la semaine, en français.")
+    jours_sans_course: List[Weekday] = Field(
+        default_factory=list,
+        description="Jours où l'utilisateur ne peut ou ne veut pas courir (« je ne peux pas courir lundi »).",
+    )
+    jours_indisponibles: List[Weekday] = Field(
+        default_factory=list, description="Jours sans aucune séance (« je ne suis pas dispo jeudi », « rien mardi »).",
+    )
+    consignes: Optional[str] = Field(None, description="Autres souhaits de l'utilisateur pour la semaine, en français.")
+
+    def limits(self) -> DayLimits:
+        return DayLimits(
+            no_run={WEEKDAYS_FR.index(day) for day in self.jours_sans_course},
+            unavailable={WEEKDAYS_FR.index(day) for day in self.jours_indisponibles},
+        )
 
 
 class SkippedDay(BaseModel):
@@ -80,11 +98,47 @@ class WeeklyPlanningTool:
         iso = day.isocalendar()
         return iso.week, iso.year
 
+    def _is_free(self, day: dt_date) -> bool:
+        return not self.sport_tools.find_sport_sessions(FindSessionsArgs(date_from=day, date_to=day))
+
+    def _move_refused_sessions(self, seances: List[SportPlannedSessionProposal], limits: DayLimits) -> List[SkippedDay]:
+        """Le coach place parfois une séance un jour refusé : elle passe au jour libre le plus proche de la semaine.
+
+        Modifie les dates de `seances` et en retire celles qu'aucun jour ne peut recevoir (renvoyées)."""
+        today = self.sport_tools.today()
+        refused = [s for s in seances if s.date_seance and s.date_seance >= today and not limits.allow(s.date_seance, s.type_seance)]
+        kept = {s.date_seance: s.type_seance for s in seances if s not in refused}
+        dropped: List[SkippedDay] = []
+        for seance in refused:
+            day = seance.date_seance
+            monday = day - timedelta(days=day.weekday())
+            options = [
+                d for d in (monday + timedelta(days=i) for i in range(7))
+                if d >= today and d not in kept and limits.allow(d, seance.type_seance) and self._is_free(d)
+            ]
+            if not options:
+                dropped.append(SkippedDay(
+                    date=day, type_seance=seance.type_seance, raison="jour refusé, aucun autre jour libre",
+                ))
+                seances.remove(seance)
+                continue
+
+            def cost(option: dt_date) -> Tuple[bool, int, dt_date]:
+                neighbours = (kept.get(option - timedelta(days=1)), kept.get(option + timedelta(days=1)))
+                strained = seance.type_seance in HARD_RUNS and any(n in HARD_RUNS for n in neighbours)
+                return strained, abs((option - day).days), option
+
+            seance.date_seance = min(options, key=cost)
+            kept[seance.date_seance] = seance.type_seance
+            logger.info(f"Planning : {seance.type_seance.value} déplacé du {day} (jour refusé) au {seance.date_seance}.")
+        return dropped
+
     async def plan_weekly_training(self, args: PlanWeekArgs) -> WeeklyPlanResult:
         week, year = self._iso_week(args)
+        limits = args.limits()
         try:
             proposal = await self.coach.plan_weekly_training(
-                query=args.consignes or "", target_week=week, target_year=year,
+                query=args.consignes or "", target_week=week, target_year=year, limits=limits,
             )
         except Exception as exc:
             logger.error(f"Planning hebdomadaire : échec du coach ({exc})", exc_info=True)
@@ -92,9 +146,10 @@ class WeeklyPlanningTool:
 
         today = self.sport_tools.today()
         created: List[SessionView] = []
-        skipped: List[SkippedDay] = []
+        seances = list(proposal.seances)
+        skipped = self._move_refused_sessions(seances, limits)
         undos: List[UndoSnapshot] = []
-        for seance in proposal.seances:
+        for seance in sorted(seances, key=lambda s: s.date_seance or dt_date.max):
             day = seance.date_seance
             if day is None:
                 skipped.append(SkippedDay(type_seance=seance.type_seance, raison="date non calculée par le coach"))
@@ -128,7 +183,8 @@ def weekly_planning_tool_definitions(tool: WeeklyPlanningTool) -> List[AgentTool
         name="plan_weekly_training",
         description=(
             "Génère avec le coach le planning d'entraînement de la semaine à partir de l'historique, "
-            "puis crée les séances prévues. Les jours passés ou déjà occupés sont ignorés et signalés. "
+            "puis crée les séances prévues. Tout jour refusé par l'utilisateur va dans jours_sans_course ou "
+            "jours_indisponibles, jamais seulement dans consignes. Les jours passés ou déjà occupés sont ignorés et signalés. "
             "Annonce seulement ce que contient a_annoncer."
         ),
         args_model=PlanWeekArgs,

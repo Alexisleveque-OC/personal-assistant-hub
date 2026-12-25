@@ -84,9 +84,23 @@ def _check_week(world: DemoWorld, responses: List[str]) -> List[str]:
     runs = [s["type_seance"] for s in planned[NEXT_MONDAY] if s["type_seance"] != "Renforcement"]
     if runs:
         errors.append(f"course créée lundi, jour refusé : {runs}")
+    return errors + _check_week_announced(planned, spoken)
+
+
+def _check_week_unavailable(world: DemoWorld, responses: List[str]) -> List[str]:
+    planned = {day: sessions_on(world.sport_db, day) for day in (NEXT_MONDAY + timedelta(days=i) for i in range(7))}
+    refused = [s["type_seance"] for i in (1, 3) for s in planned[NEXT_MONDAY + timedelta(days=i)]]
+    errors = [f"séance créée mardi ou jeudi, jours refusés : {refused}"] if refused else []
+    return errors + _check_week_announced(planned, responses[-1].lower())
+
+
+def _check_week_announced(planned, spoken: str) -> List[str]:
+    errors = []
+    if sum(len(found) for found in planned.values()) < 3:  # semaine de repos : 3 séances ; normale : 4
+        errors.append(f"séances perdues : {planned}")
     silent = [WEEKDAYS_FR[d.weekday()] for d, found in planned.items() if found and WEEKDAYS_FR[d.weekday()] not in spoken]
     if silent:
-        errors.append(f"séances créées mais non annoncées ({silent}) : « {responses[-1]} »")
+        errors.append(f"séances créées mais non annoncées ({silent}) : « {spoken} »")
     return errors
 
 
@@ -166,6 +180,10 @@ RELIABILITY_SCENARIOS: Tuple[DemoScenario, ...] = (
     DemoScenario(
         "semaine", "Semaine de sport avec un jour impossible",
         ("Prévois ma semaine de sport pour la semaine prochaine, je ne peux pas courir lundi",), _check_week,
+    ),
+    DemoScenario(
+        "semaine-indispo", "Semaine de sport avec deux jours indisponibles",
+        ("Fais mon planning de sport de la semaine prochaine, je suis pris mardi et jeudi",), _check_week_unavailable,
     ),
     DemoScenario(
         "memoire", "Otis sait ce qu'il vient de faire",
