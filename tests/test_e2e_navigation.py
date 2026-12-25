@@ -302,43 +302,39 @@ def test_latest_trophies_are_listed_on_top_of_the_trophies_sheet(page, base_url,
         db.delete_sport_session(session_id)
 
 
-@pytest.fixture
-def full_chromium(browser):
-    """Chromium complet : la version allégée utilisée par défaut refuse toute notification."""
-    try:
-        chromium = browser.browser_type.launch(channel="chromium")
-    except Exception as exc:
-        if os.environ.get("E2E_BROWSER_REQUIRED"):
-            raise
-        pytest.skip(f"Chromium complet indisponible : {exc}")
-    yield chromium
-    chromium.close()
+def test_push_message_reaches_the_real_service_worker_and_settings_switch_is_usable(browser, base_url):
+    """Vrai message push (injecté par Chromium, sans réseau) et vrai service worker.
 
-
-def test_push_message_is_shown_by_the_real_service_worker_and_settings_switch_is_usable(full_chromium, base_url):
-    """Vrai service worker : un message push (injecté par Chromium, sans réseau) affiche la notification du trophée."""
-    context = full_chromium.new_context(viewport={"width": 390, "height": 844}, permissions=["notifications"], locale="fr-FR")
+    On observe ce que le worker demande d'afficher : l'affichage lui-même dépend du système (refusé par le Chromium
+    allégé, rien de listé sur la machine de CI).
+    """
+    context = browser.new_context(viewport={"width": 390, "height": 844}, locale="fr-FR")
+    context.add_init_script("Object.defineProperty(Notification, 'permission', { get: () => 'default' });")
     try:
         tab = context.new_page()
-        tab.goto(f"{base_url}/app")
-        tab.evaluate("navigator.serviceWorker.ready.then(() => true)")
+        with context.expect_event("serviceworker") as started:
+            tab.goto(f"{base_url}/app")
+        worker = started.value
+        worker.evaluate("""async () => {
+          while (self.registration.active?.state !== "activated") await new Promise((r) => setTimeout(r, 50));
+          self.shown = [];
+          self.registration.showNotification = async (title, options) => { self.shown.push([title, options.body, options.data.url]); };
+        }""")
+        tab.wait_for_selector("#view-home.active")
         cdp = context.new_cdp_session(tab)
-        registrations = []
-        cdp.on("ServiceWorker.workerRegistrationUpdated", lambda e: registrations.extend(e["registrations"]))
+        with_registration = []
+        cdp.on("ServiceWorker.workerRegistrationUpdated", lambda e: with_registration.extend(e["registrations"]))
         cdp.send("ServiceWorker.enable")
-        tab.wait_for_timeout(300)
+        deadline = time.monotonic() + 10
+        while not with_registration and time.monotonic() < deadline:
+            tab.wait_for_timeout(50)
         cdp.send("ServiceWorker.deliverPushMessage", {
-            "origin": base_url, "registrationId": registrations[0]["registrationId"],
+            "origin": base_url, "registrationId": with_registration[0]["registrationId"],
             "data": json.dumps({"title": "🏆 Trophée débloqué", "body": "Lutin", "url": "/app?action=sport_gamification", "tag": "t"}),
         })
-        shown = tab.evaluate("""async () => {
-          const reg = await navigator.serviceWorker.ready;
-          for (let i = 0; i < 50; i += 1) {
-            const list = await reg.getNotifications();
-            if (list.length) return list.map((n) => [n.title, n.body, n.data.url]);
-            await new Promise((r) => setTimeout(r, 100));
-          }
-          return [];
+        shown = worker.evaluate("""async () => {
+          for (let i = 0; i < 100 && !self.shown.length; i += 1) await new Promise((r) => setTimeout(r, 50));
+          return self.shown;
         }""")
         assert shown == [["🏆 Trophée débloqué", "Lutin", "/app?action=sport_gamification"]]
 
