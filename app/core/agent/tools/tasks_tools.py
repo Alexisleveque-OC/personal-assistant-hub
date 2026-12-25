@@ -7,6 +7,8 @@ from datetime import date, datetime
 from datetime import time as dt_time
 from typing import Callable, Dict, List, Optional, Protocol, TypeVar
 
+from pydantic import ValidationError
+
 from app.connectors.calendar.calendar_connector import CalendarError
 from app.connectors.calendar.task_events import TaskEvent, task_start
 from app.connectors.tasks.models import TaskItem
@@ -15,6 +17,7 @@ from app.core.agent.tools.sport_models import WEEKDAYS_FR
 from app.core.agent.tools.tasks_models import (
     AddTaskArgs,
     CompleteTaskArgs,
+    CorrectTaskArgs,
     GetTasksArgs,
     RemovedTaskEvent,
     TaskAddedUndo,
@@ -115,6 +118,42 @@ class TasksTools:
                 "Vérifie l'année et rappelle add_task ; si la date dite est vraiment passée, demande-la."
             )
         return self.add_task(args)
+
+    def correct_task(
+        self, args: CorrectTaskArgs, previous: Optional[TaskAddedUndo], remove_previous: Callable[[], object],
+    ) -> TaskMutation:
+        """Remplace la tâche qu'Otis vient d'ajouter (« non, je voulais… ») par sa version corrigée.
+
+        La nouvelle est créée avant de retirer l'ancienne : en cas de panne, il en reste toujours une seule.
+        """
+        if previous is None:
+            raise TasksToolError(
+                "Aucune tâche tout juste ajoutée à corriger. Si l'utilisateur redit sa demande, utilise add_task."
+            )
+        self.check_undo(previous)
+        current = self._call(lambda: self.connector.get_task(previous.task_id))
+        if current.terminee or current.notes:
+            raise TasksToolError(f"La tâche « {current.titre} » a été modifiée depuis : elle n'est pas remplacée.")
+        event = self._linked_events().get(current.id)
+        kept = {
+            "titre": current.titre, "echeance": current.echeance,
+            "heure": event.debut.time() if event else None,
+            "rappel_minutes_avant": event.rappel_minutes_avant if event else None,
+        }
+        merged = {**kept, **args.model_dump(exclude_none=True)}
+        if merged["heure"] is not None and merged["echeance"] is None:
+            merged["echeance"] = self._today()
+        try:
+            corrected = AddTaskArgs(**merged)
+        except ValidationError as exc:
+            raise TasksToolError("Correction refusée : " + " ; ".join(e["msg"] for e in exc.errors())) from exc
+        added = self.add_dictated_task(corrected)
+        try:
+            remove_previous()
+        except ToolError:
+            self.apply_undo(added.undos[0])  # jamais deux tâches pour une seule demande
+            raise
+        return added.model_copy(update={"action": "corrigee", "remplace": current.titre})
 
     def complete_task(self, args: CompleteTaskArgs) -> TaskMutation:
         event = self._linked_events().get(args.task_id)

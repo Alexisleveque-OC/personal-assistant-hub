@@ -58,6 +58,20 @@ class AddTaskArgs(StrictArgs):
         return self
 
 
+class CorrectTaskArgs(StrictArgs):
+    """Seulement ce qui change ; le reste de la tâche est conservé."""
+    titre: Optional[str] = Field(None, description="Nouvel intitulé, s'il était faux.")
+    echeance: Optional[dt_date] = Field(None, description="Nouveau jour, s'il était faux.")
+    heure: Optional[dt_time] = Field(None, description="Nouvelle heure (HH:MM), si elle était fausse ou manquait.")
+    rappel_minutes_avant: Optional[int] = Field(None, ge=1, le=40320, description="Nouveau rappel, en minutes avant l'heure.")
+
+    @model_validator(mode="after")
+    def _something_changes(self) -> "CorrectTaskArgs":
+        if not self.model_dump(exclude_none=True):
+            raise ValueError("Aucun changement donné : titre, echeance, heure ou rappel_minutes_avant.")
+        return self
+
+
 class CompleteTaskArgs(StrictArgs):
     task_id: str = Field(description="Identifiant de la tâche lu avec get_tasks (jamais deviné).")
 
@@ -86,6 +100,7 @@ TaskUndo = Union[TaskAddedUndo, TaskCompletedUndo]
 
 
 class TaskMutation(BaseModel):
-    action: Literal["ajoutee", "terminee"]
+    action: Literal["ajoutee", "terminee", "corrigee"]
     tache: TaskView
+    remplace: Optional[str] = Field(None, description="Titre de la tâche mal comprise, supprimée.")
     undos: List[TaskUndo]

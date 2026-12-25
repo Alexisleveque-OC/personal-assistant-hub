@@ -38,6 +38,11 @@ _NOT_A_SIMPLE_ITEM = re.compile(
     r"au\s+lieu|plut[ôo]t)\b",
     re.IGNORECASE,
 )
+# « non, je voulais… » corrige l'action précédente : seul l'agent sait la défaire.
+_CORRECTION = re.compile(
+    r"^(?:(?:euh|mais|ah|oh)[\s,]+)*non\b|\bje\s+voulais\b|\bj['’]ai\s+dit\b|\bpas\s+(?:du\s+tout\s+)?(?:ça|ca|cela)\b",
+    re.IGNORECASE,
+)
 _MAX_ITEM_WORDS = 4
 # « est-ce qu'il reste du café sur la liste ? » : question précise, pas une lecture de toute la liste.
 _MEMBERSHIP_QUESTION = re.compile(
@@ -53,6 +58,8 @@ _PLAIN_CLEAR = re.compile(r"^(?:vide|nettoie)\s+(?:la\s+)?liste\s+(?:de\s+|des\s
 
 def is_fast_lane(parsed: ParsedIntent, query: str) -> bool:
     text = strip_wake_word(query.strip())  # « Otis, ajoute… » : la virgule n'annonce pas une 2e action
+    if _CORRECTION.search(text):
+        return False
     match parsed.intent:
         case IntentType.ADD_SHOPPING_ITEM:
             items = parsed.parameters.get("items") or [parsed.parameters.get("item", "")]

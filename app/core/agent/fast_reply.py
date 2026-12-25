@@ -146,15 +146,26 @@ def _reminder(minutes: int) -> str:
 
 def _task_added(execution: ToolExecution) -> str:
     task = execution.response["tache"]
-    text = f"J'ai ajouté la tâche « {task['titre']} »"
+    return f"J'ai ajouté la tâche « {task['titre']} »{_task_when(task, ' pour le')}."
+
+
+def _task_corrected(execution: ToolExecution) -> str:
+    task, before = execution.response["tache"], execution.response["remplace"]
+    if before == task["titre"]:
+        return f"C'est corrigé : « {before} »{_task_when(task, ', le')}."
+    return f"C'est corrigé : « {before} » est remplacé par « {task['titre']} »{_task_when(task, ', le')}."
+
+
+def _task_when(task: Dict[str, Any], before_day: str) -> str:
+    text = ""
     if task.get("echeance"):
         due = date.fromisoformat(task["echeance"])
-        text += f" pour le {task['jour']} {due.strftime('%d/%m' if due.year == paris_today().year else '%d/%m/%Y')}"
+        text += f"{before_day} {task['jour']} {due.strftime('%d/%m' if due.year == paris_today().year else '%d/%m/%Y')}"
     if task.get("heure"):
         text += f" à {_hour(task['heure'])}, dans ton agenda aussi"
     if task.get("rappel_minutes_avant"):
         text += f", avec un rappel {_reminder(task['rappel_minutes_avant'])}"
-    return f"{text}."
+    return text
 
 
 _BUILDERS: Dict[str, Callable[[ToolExecution], Optional[str]]] = {
@@ -166,4 +177,5 @@ _BUILDERS: Dict[str, Callable[[ToolExecution], Optional[str]]] = {
     "remove_shopping_items": _removed,
     "save_note": _note,
     "add_task": _task_added,
+    "correct_last_task": _task_corrected,
 }
