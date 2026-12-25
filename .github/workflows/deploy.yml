@@ -5,6 +5,12 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+# Un seul déploiement à la fois, dans l'ordre des merges : en parallèle, le plus lent gagnait, même plus ancien.
+# Jamais d'annulation en cours de route ; un déploiement en attente est remplacé par le suivant, qui le contient.
+concurrency:
+  group: deploy-prod
+  cancel-in-progress: false
+
 jobs:
   test:
     name: Run Automated Tests

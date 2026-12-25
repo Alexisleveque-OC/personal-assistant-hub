@@ -30,3 +30,13 @@ def test_dev_read_key_secret_reaches_cloud_run_only_when_configured():
     source = DEPLOY.read_text(encoding="utf-8")
     assert "DEV_READ_API_KEY: ${{ secrets.DEV_READ_API_KEY }}" in source
     assert 'if [ -n "$DEV_READ_API_KEY" ]; then\n            ENV_VARS="${ENV_VARS},DEV_READ_API_KEY=${DEV_READ_API_KEY}"' in source
+
+
+def test_deployments_wait_for_each_other():
+    """25/12 : deux PR mergées à 18 s d'écart ont déployé en parallèle, l'ancienne version a écrasé la nouvelle.
+
+    La file couvre tout le workflow (niveau racine) : sur le seul job `deploy`, un ancien commit aux tests plus lents
+    passerait encore après le nouveau.
+    """
+    before_jobs = DEPLOY.read_text(encoding="utf-8").split("\njobs:")[0]
+    assert "\nconcurrency:\n  group: deploy-prod\n  cancel-in-progress: false\n" in before_jobs
