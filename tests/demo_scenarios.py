@@ -142,6 +142,11 @@ def seed_sport_history(db, today: date) -> None:
             "date": day.isoformat(), "statut": "Réalisé", "type_seance": "Fractionné" if i % 3 == 0 else "EF",
             "distance_km": 8.0 + i % 3, "duree_secondes": 3000 + 60 * (i % 5), "ressenti_rpe": 5, "meteo_note": 3,
         })
+    for day in (date(2024, 1, 1), date(2024, 9, 13), date(2024, 12, 25)):  # trophées de calendrier (jour de l'An,
+        db.add_sport_session({  # vendredi 13, Noël) déjà débloqués : la démo peut être jouée ces jours-là
+            "date": day.isoformat(), "statut": "Réalisé", "type_seance": "EF",
+            "distance_km": 8.0, "duree_secondes": 3000, "ressenti_rpe": 5, "meteo_note": 3,
+        })
     db.add_sport_session({  # pointe de vitesse (« Deuxième Porte à Gauche ») : déjà débloqué
         "date": (today - timedelta(days=81)).isoformat(), "statut": "Réalisé", "type_seance": "Vitesse",
         "distance_km": 5.0, "duree_secondes": 1450, "ressenti_rpe": 8, "meteo_note": 2,
