@@ -1,8 +1,8 @@
-// Feuille Trophées (refonte UX, maquette E-Trophees) empilée sur Sport : compteur, palier imminent 🎯,
+// Feuille Trophées (refonte UX, maquette E-Trophees) empilée sur Sport : compteur, derniers trophées débloqués, palier imminent 🎯,
 // derniers exploits, records perso, trophées par onglet (légendaires repliés), équivalences insolites.
 import { fetchSportGamificationData } from "../../api.js";
 import {
-  TROPHY_TABS, trophiesForTab, trophyOverview, imminentMilestone, exploits, recordTile, equivalence,
+  TROPHY_TABS, trophiesForTab, trophyOverview, latestTrophies, imminentMilestone, exploits, recordTile, equivalence,
 } from "../../trophies_model.js";
 import { el, button } from "./dom.js";
 
@@ -49,6 +49,16 @@ function overviewCard() {
   card.append(el("span", "emoji trophies__overview-emoji", "🏆"), main);
   card.setAttribute("aria-label", `${unlocked} trophées débloqués sur ${total}, ${pct} %`);
   return card;
+}
+
+function latestRow(trophy) {
+  const row = el("div", "card trophies__latest");
+  const emoji = el("span", "emoji trophies__latest-emoji", trophy.emoji);
+  emoji.setAttribute("aria-hidden", "true");
+  const text = el("div", "trophies__latest-text");
+  text.append(el("strong", null, trophy.name), el("span", null, trophy.desc));
+  row.append(emoji, text, el("span", "trophies__latest-when", trophy.when));
+  return row;
 }
 
 function milestoneCard(milestone) {
@@ -129,6 +139,8 @@ function funRow(emoji, strong, small) {
 function render() {
   if (!data) return;
   const blocks = [overviewCard()];
+  const latest = latestTrophies(data.badges, todayIso());
+  if (latest.length) blocks.push(sectionBlock("Derniers trophées débloqués", ...latest.map(latestRow)));
   const milestone = imminentMilestone(data);
   if (milestone) blocks.push(milestoneCard(milestone));
 

@@ -15,6 +15,7 @@ export const TROPHY_TABS = [
 // Paliers rangés derrière « Voir les légendaires 👑🪐 ».
 const LEGENDARY_TIERS = ["diamant", "mythique"];
 const JUST_UNLOCKED_DAYS = 7;
+const LATEST_COUNT = 5;
 
 const parseIso = (iso) => new Date(`${iso}T00:00:00Z`);
 
@@ -82,6 +83,23 @@ export function trophiesForTab(badges, tabKey, todayIso) {
     main: cards.filter((c) => !LEGENDARY_TIERS.includes(c.tier)),
     legendary: cards.filter((c) => LEGENDARY_TIERS.includes(c.tier)),
   };
+}
+
+function relativeDay(iso, todayIso) {
+  const days = Math.round((parseIso(todayIso) - parseIso(iso)) / DAY_MS);
+  return { 0: "aujourd'hui", 1: "hier" }[days] || shortDate(iso);
+}
+
+// « Derniers trophées débloqués » : toutes catégories et légendaires confondus, les plus récents d'abord.
+export function latestTrophies(badges, todayIso) {
+  return (badges || [])
+    .filter((b) => b.is_unlocked && b.unlocked_at)
+    .sort(compareBadges)
+    .slice(0, LATEST_COUNT)
+    .map((b) => ({
+      id: b.id, emoji: b.icon, name: b.title, desc: b.description, tier: b.rarity || "bronze",
+      when: relativeDay(b.unlocked_at, todayIso),
+    }));
 }
 
 export function trophyOverview(data) {

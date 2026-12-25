@@ -282,3 +282,21 @@ def test_back_button_after_closing_with_the_cross_does_not_need_two_presses(page
     _wait_home(page)
     # L'entrée posée à l'ouverture est retirée : un seul retour depuis l'accueil quitte l'app, comme avant.
     page.wait_for_function("history.state === null")
+
+
+def test_latest_trophies_are_listed_on_top_of_the_trophies_sheet(page, base_url, e2e_server):
+    from app.core.database import DatabaseManager
+
+    db = DatabaseManager(db_path=str(e2e_server[1]))
+    session_id = db.add_sport_session({
+        "date": "2025-12-25", "statut": "Réalisé", "type_seance": "EF", "distance_km": 5.3, "duree_secondes": 1900,
+    })
+    try:
+        page.goto(f"{base_url}/app?action=sport_gamification")
+        section = page.locator(".trophies__section", has_text="Derniers trophées débloqués")
+        section.wait_for()
+        rows = section.locator(".trophies__latest")
+        assert 1 <= rows.count() <= 5
+        assert "25 déc." in rows.first.inner_text()
+    finally:
+        db.delete_sport_session(session_id)
