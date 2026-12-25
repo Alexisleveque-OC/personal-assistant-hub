@@ -52,6 +52,7 @@ _MEALS_UNDOS = (
 _TASKS_UNDOS = (TaskAddedUndo, TaskCompletedUndo)
 _BUDGET_ENTRY_UNDOS = (BudgetEntryAddedUndo, BudgetCategoryChangedUndo)
 _BUDGET_UNDOS = _BUDGET_ENTRY_UNDOS + (InstallmentAddedUndo, SplitDeclaredUndo, SwileImportUndo)
+CORRECTION_MAX_AGE_MINUTES = 10
 _UNDOS_ADAPTER = TypeAdapter(List[AgentUndo])
 
 
@@ -97,6 +98,17 @@ class UndoJournal:
         if row is None:
             return None
         return self._batch(row)
+
+    def just_added_task(self, session_id: str) -> Optional[TaskAddedUndo]:
+        """Tâche ajoutée par la toute dernière action, cible de « non, je voulais… ».
+
+        Rien si cette action est déjà annulée ou date de plus de 10 minutes : une tâche plus ancienne, juste, serait
+        remplacée à tort."""
+        row = self.db.get_newest_agent_undo_batch(session_id, CORRECTION_MAX_AGE_MINUTES)
+        batch = self._batch(row) if row else None
+        if batch is None or batch.undone or len(batch.undos) != 1 or not isinstance(batch.undos[0], TaskAddedUndo):
+            return None
+        return batch.undos[0]
 
     def get(self, batch_id: int) -> Optional[UndoBatch]:
         row = self.db.get_agent_undo_batches([batch_id]).get(batch_id)

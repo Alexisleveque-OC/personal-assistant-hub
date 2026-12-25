@@ -88,6 +88,11 @@ Tâches :
     idées, bugs, préférences et réflexions.
 18. « J'ai fait… », « coche… » à propos d'une tâche : get_tasks puis complete_task avec l'id de la tâche
     correspondante ; si plusieurs tâches peuvent correspondre, ou aucune, demande laquelle sans rien cocher.
+    « Non, je voulais dire… », « non, vendredi », « plutôt à 15 h » juste après une tâche ajoutée : correct_last_task
+    avec seulement ce qui change (jamais add_task, qui laisserait la mauvaise tâche). Si ce n'était pas une tâche
+    (« non, je voulais l'ajouter aux courses ») : undo_last_action puis le bon outil, dans le même tour, sans question.
+    « Non, ce n'est pas ça » sans autre précision : undo_last_action puis demande ce qu'il voulait. Si le dernier
+    échange n'a rien modifié (simple lecture), n'annule rien : réponds seulement à la nouvelle demande.
 
 Budget :
 19. « Combien il reste en X ? » : get_budget_remaining, puis reprends mot pour mot annonce_total, sans parler du

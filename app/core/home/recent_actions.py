@@ -115,6 +115,7 @@ _TOOL_LABELS: Dict[str, Callable[[Dict[str, Any]], Optional[str]]] = {
         a.get("noms", []), "coché" if a.get("coche", True) else "décoché", "dans les courses"),
     "clear_bought_shopping_items": lambda a: "Articles achetés retirés des courses",
     "add_task": lambda a: f"Tâche ajoutée : {a['titre']}" if a.get("titre") else "Tâche ajoutée",
+    "correct_last_task": lambda a: "Tâche corrigée" + (f" : {a['titre']}" if a.get("titre") else ""),
     "complete_task": lambda a: "Tâche terminée",
     "save_note": lambda a: "Note ajoutée au Second cerveau",
     "set_meal": lambda a: (

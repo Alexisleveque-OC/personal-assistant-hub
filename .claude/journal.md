@@ -18,20 +18,26 @@
 - Actions GitHub sur Node 20 (déprécié) : à mettre à jour.
 
 ## À faire
-- [ ] PR « semaine de sport rapide » : merge, test final. (PR #13 « question du rayon » mergée le 24/12.)
+- [ ] PR « correction de tâche » et PR #15 « derniers trophées » : merge, test final. (PR #14 « semaine de sport rapide » mergée le 25/12.)
+- [ ] Planning de la semaine : un jour refusé (« je ne peux pas courir lundi ») n'est pas toujours respecté (1 échec sur 5 le 25/12, vrai Gemini) ; à garantir par l'application.
 - [ ] Otis fiable, étape 1 (PR #12 mergée le 22/12) : relire `claim_check` dans le journal de prod après une ou deux semaines.
 - [ ] PR #11 « barre de saisie » (mergée le 22/12) : gestes de la PR sur le téléphone.
 - [ ] PR « créer une recette » (formulaire + voix + quantités) : merge, gestes de la PR sur le téléphone ; vérifier que l'onglet `Recettes_Quantites` créé ne gêne pas les formules du classeur.
 - [ ] Cloud Run : vérifier que le tag `pr-2` (révision 00088) est supprimé (son adresse démarrerait une seconde instance sur la même base Litestream). Proposé à Alexis, pas fait : étape `update-traffic --to-latest` dans `deploy.yml`.
 - [ ] PR #8 (expert Claude seulement sur « approfondis », outils sport/recettes de l'expert, courses, carnet de démo) : merge, gestes de la PR ; relancer le workflow « Évaluation démo vidéo ».
 - [ ] Démo CV : après merge, lancer le workflow « Évaluation démo vidéo » (10 passages) et reporter les taux dans `ROADMAP.md` ; si repas ou sport (Gemini) ne sont pas à 10/10, corriger le tour fautif ; répéter les gestes de la PR sur le téléphone avant de filmer.
-- [ ] Notifications push au déblocage d'un trophée (l'annonce orale et le toast existent depuis la démo) ; rendre le système de trophées plus clair.
-- [ ] Fiabiliser la compréhension des commandes : (faits le 22/12 : étape 1, actions annoncées à tort ; étape 2, question du rayon et semaine visée par le planning) ; lecture de capture sport : attend les modèles saturés tour à tour, comme le planning avant le 24/12 ; « non, je voulais… » après une tâche ratée laisse la tâche.
+- [ ] Notifications push au déblocage d'un trophée, demandées par Alexis le 25/12 ; accord attendu sur la table SQLite des abonnements, la dépendance et la clé (l'annonce orale et le toast existent depuis la démo) ; rendre le système de trophées plus clair.
+- [ ] Fiabiliser la compréhension des commandes : (faits le 22/12 : étape 1, actions annoncées à tort ; étape 2, question du rayon et semaine visée par le planning) ; lecture de capture sport : attend les modèles saturés tour à tour, comme le planning avant le 24/12.
 - [ ] Vérifier que les retours « Journal & feedback » s'enregistrent en prod (aucun lu le 17/12).
 - [ ] Refonte UX/UI mobile (navigation pénible), sans look « premium IA ».
 - [ ] Mettre à jour les actions GitHub (Node 20 déprécié).
 
 ## Historique des sessions
+### 2026-12-25 18:00 — « Non, je voulais… » corrige la tâche mal comprise ; derniers trophées
+- Fait : outil `correct_last_task` (remplace la tâche tout juste ajoutée, garde ce qui n'est pas corrigé) ; une phrase de correction ne passe plus par la voie rapide (elle lisait la liste de courses sans rien corriger) ; tâche créée au lieu d'un article → annulée puis article ajouté. Vrai Gemini : 20/20 sur les 4 nouveaux scénarios. PR #15 à part : les 5 derniers trophées débloqués en haut de l'écran Trophées.
+- Décisions : (agent) seule la toute dernière action, de moins de 10 minutes et non annulée, peut être corrigée ; « annule ça » après une correction supprime la tâche corrigée sans remettre l'ancienne.
+- Vigilance : exemples de tests et de PR toujours inventés, jamais repris du journal de prod (dépôt public).
+- Suite : notifications push ; jour refusé dans le planning.
 ### 2026-12-24 13:00 — Planning de la semaine de sport : 54 s → 10 s
 - Fait : mesure par modèle (`scripts/bench_sport_coach.py`, workflow « Évaluation », suite `mesure-coach`) : les modèles récents sont saturés (HTTP 503 ou aucune réponse en 60 s), Lite répond en 2 à 3 s. Le coach interroge maintenant le meilleur modèle et Lite en même temps : meilleur modèle gardé s'il répond en 8 s, sinon Lite. Vrai Gemini : 21/21, planning à 9,8 s en moyenne (54,3 s le 22/12).
 - Décisions : (agent) garder la priorité au meilleur modèle (choix d'Alexis pour le sport) plutôt que Lite seul (≈ 5 s).

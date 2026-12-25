@@ -89,6 +89,18 @@ class ConversationStore(SQLiteBase):
             row = cursor.fetchone()
             return dict(row) if row else None
 
+    def get_newest_agent_undo_batch(self, session_id: str, max_age_minutes: int) -> Optional[Dict[str, Any]]:
+        """Tout dernier lot de la session, même annulé (voir `undone_at`), s'il est assez récent."""
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                "SELECT * FROM (SELECT * FROM agent_undo_batches WHERE session_id = ? ORDER BY id DESC LIMIT 1) "
+                "WHERE created_at >= datetime('now', ?)",
+                (session_id, f"-{max_age_minutes} minutes"),
+            )
+            row = cursor.fetchone()
+            return dict(row) if row else None
+
     def get_agent_undo_batches(self, batch_ids: List[int]) -> Dict[int, Dict[str, Any]]:
         """Lots d'annulation par identifiant (annulés ou non) ; les identifiants inconnus sont absents."""
         if not batch_ids:

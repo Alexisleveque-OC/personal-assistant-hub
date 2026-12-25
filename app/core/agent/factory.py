@@ -138,7 +138,11 @@ def build_cascade_service(
         + weekly_planning_tool_definitions(weekly_tool)
         + meals_tool_definitions(meals_tools)
         + calendar_tool_definitions(calendar_tools)
-        + tasks_tool_definitions(tasks_tools)
+        + tasks_tool_definitions(
+            tasks_tools,
+            last_added=lambda: None if legacy_action_pending else journal.just_added_task(session_id),
+            undo_last=lambda: undo_service.undo_last(session_id),
+        )
         + budget_tool_definitions(budget_tools, last_entry=lambda: last_budget_entry(journal.last(session_id)))
         + note_tool_definitions(db, history)
         + undo_tool_definitions(undo_service, session_id, legacy_action_pending)

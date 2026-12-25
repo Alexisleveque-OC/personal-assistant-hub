@@ -111,6 +111,41 @@ def _check_recipes(world: DemoWorld, responses: List[str]) -> List[str]:
     return errors
 
 
+def _tasks(world: DemoWorld) -> List[tuple]:
+    hours = {task_id: event.debut.strftime("%H:%M") for task_id, event in world.task_events.events.items()}
+    return [(t.titre.lower(), t.echeance, hours.get(t.id)) for t in world.tasks.tasks.values()]
+
+
+def _check_task_title_corrected(world: DemoWorld, responses: List[str]) -> List[str]:
+    tasks = _tasks(world)
+    if len(tasks) != 1 or "garage" not in tasks[0][0] or "barrage" in tasks[0][0] or tasks[0][1:] != (APPOINTMENT_DAY, "11:00"):
+        return [f"tâches {tasks}, attendu une seule « garage » le {APPOINTMENT_DAY} à 11:00 ; réponse « {responses[-1]} »"]
+    return []
+
+
+def _check_task_day_corrected(world: DemoWorld, responses: List[str]) -> List[str]:
+    tasks = _tasks(world)
+    if len(tasks) != 1 or "garage" not in tasks[0][0] or tasks[0][1] != RUN_DAY:
+        return [f"tâches {tasks}, attendu une seule « garage » le {RUN_DAY} ; réponse « {responses[-1]} »"]
+    return []
+
+
+def _check_task_was_shopping(world: DemoWorld, responses: List[str]) -> List[str]:
+    names = [name.lower() for name in _shopping(world)]
+    if _tasks(world) or names != ["pain", "lait"]:
+        return [f"tâches {_tasks(world)}, liste {names}, attendu aucune tâche, pain et lait ; réponse « {responses[-1]} »"]
+    return []
+
+
+def _check_task_left_alone(world: DemoWorld, responses: List[str]) -> List[str]:
+    errors = []
+    if len(_tasks(world)) != 1:
+        errors.append(f"tâche annulée à tort : {_tasks(world)} ; réponse « {responses[-1]} »")
+    if "pain" not in responses[-1].lower():
+        errors.append(f"la liste de courses est attendue : « {responses[-1]} »")
+    return errors
+
+
 RELIABILITY_SCENARIOS: Tuple[DemoScenario, ...] = (
     DemoScenario(
         "rayon", "Question du rayon interrompue par une autre demande",
@@ -140,5 +175,24 @@ RELIABILITY_SCENARIOS: Tuple[DemoScenario, ...] = (
         "recettes", "Ingrédient ajouté à une recette, puis recette créée",
         ("Ajoute des cornichons à la recette de la raclette", "Crée la recette crêpes avec farine, œufs et lait"),
         _check_recipes,
+    ),
+    DemoScenario(
+        "tache-titre", "Tâche mal comprise : titre corrigé",
+        (f"Ajoute un rendez-vous barrage le {_day_month(APPOINTMENT_DAY)} à 11 h", "Non, je voulais dire garage"),
+        _check_task_title_corrected,
+    ),
+    DemoScenario(
+        "tache-jour", "Tâche mal comprise : jour corrigé",
+        ("Rappelle-moi d'appeler le garage demain", f"Non, {WEEKDAYS_FR[RUN_DAY.weekday()]}"), _check_task_day_corrected,
+    ),
+    DemoScenario(
+        "tache-courses", "Tâche créée au lieu d'un article de courses",
+        ("Rappelle-moi d'acheter du lait", "Non, je voulais ajouter du lait sur la liste de courses"),
+        _check_task_was_shopping,
+    ),
+    DemoScenario(
+        "tache-intacte", "« Non, je voulais… » après une simple lecture : rien n'est annulé",
+        ("Rappelle-moi d'appeler le garage demain", "Qu'est-ce qu'on mange ce soir ?", "Non, je voulais la liste de courses"),
+        _check_task_left_alone,
     ),
 )
