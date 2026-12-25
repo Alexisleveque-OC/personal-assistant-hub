@@ -37,7 +37,7 @@ const print = (value) => console.log(JSON.stringify(value));
 """
 
 
-API_MODULES = ("http", "interact", "sport", "meals", "second_brain", "tasks", "budget")
+API_MODULES = ("http", "interact", "sport", "meals", "second_brain", "tasks", "budget", "push")
 
 
 def _run(snippet: str):

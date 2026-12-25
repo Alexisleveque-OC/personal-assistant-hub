@@ -33,6 +33,7 @@ from app.core.sport_gamification_service import SportGamificationService
 
 from app.core.dependencies import get_sport_connector, get_sport_connector_error
 from app.core.clock import paris_today
+from app.core.trophy_push import trophy_push_dependency
 
 logger = logging.getLogger(__name__)
 
@@ -57,6 +58,10 @@ def get_sport_connector_dep():
             detail=f"Connecteur sport non disponible ({err}).",
         )
     return connector
+
+
+# Routes qui modifient une séance : trophées débloqués signalés par notification push.
+notify_new_trophies = trophy_push_dependency(get_sport_connector_dep)
 
 
 async def _call_gemini_coach_tip(context: Dict[str, Any]) -> SportCoachTip:
@@ -232,6 +237,7 @@ async def get_sport_summaries(
 @router.post(
     "/session",
     status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(notify_new_trophies)],
     summary="Crée manuellement une séance sportive (réalisée ou planifiée)",
 )
 async def create_sport_session_endpoint(
@@ -305,7 +311,7 @@ async def draft_sport_session(
     }
 
 
-@router.patch("/session/{target_date}")
+@router.patch("/session/{target_date}", dependencies=[Depends(notify_new_trophies)])
 async def patch_sport_session(
     target_date: date,
     payload: Dict[str, Any],
@@ -374,7 +380,7 @@ async def delete_sport_session_endpoint(
     }
 
 
-@router.patch("/session/id/{session_id}")
+@router.patch("/session/id/{session_id}", dependencies=[Depends(notify_new_trophies)])
 async def patch_sport_session_by_id(
     session_id: int,
     payload: Dict[str, Any],
@@ -433,6 +439,7 @@ async def get_sport_gamification(
 
 @router.post(
     "/sync-activity",
+    dependencies=[Depends(notify_new_trophies)],
     summary="Synchronise une activité Strava vers Google Sheets",
 )
 async def sync_strava_activity(

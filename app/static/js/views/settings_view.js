@@ -1,14 +1,15 @@
 // Feuille « Réglages & voix » (ancienne modale, refonte UX étape 7 suite ; contenu inchangé).
 // Voix de synthèse (choix + extrait), micro (push-to-talk, mains-libres, délai de silence), clé d'API, quotas Gemini.
 // Les champs sont relus à chaque ouverture ; « Enregistrer » applique, la croix ferme sans enregistrer
-// (sauf « Mains-libres », appliqué dès qu'on le touche, comme l'interrupteur du menu).
+// (sauf « Mains-libres » et « Trophées débloqués », appliqués dès qu'on les touche).
 import { state } from "../config.js";
 import { fetchLlmStats } from "../api.js";
 import { populateVoiceList, speak } from "../tts.js";
 import { setupMicButtonBehavior } from "../mic_capture.js";
 import { setWakeWordEnabled } from "../wake_word.js";
 import { llmStatsView } from "../settings_model.js";
-import { showToastInfo, showToastSuccess } from "../toast.js";
+import { disablePush, enablePush, pushStatus } from "../push_notifications.js";
+import { showToastError, showToastInfo, showToastSuccess } from "../toast.js";
 
 const form = document.getElementById("settings-form");
 const apiKeyInput = document.getElementById("api-key-input");
@@ -16,6 +17,9 @@ const voiceSelect = document.getElementById("voice-select");
 const testVoiceButton = document.getElementById("btn-test-voice");
 const pushToTalkToggle = document.getElementById("push-to-talk-toggle");
 const wakeWordToggle = document.getElementById("wake-word-toggle");
+const pushToggle = document.getElementById("push-toggle");
+const pushHint = document.getElementById("push-hint");
+const PUSH_HINT = pushHint ? pushHint.textContent : "";
 const vadSilenceSelect = document.getElementById("vad-silence-select");
 
 function setText(id, text) {
@@ -42,6 +46,32 @@ async function refreshLlmStats() {
   }
 }
 
+async function refreshPush() {
+  const { available, enabled, reason } = await pushStatus();
+  pushToggle.checked = enabled;
+  pushToggle.disabled = !available;
+  pushHint.textContent = reason || PUSH_HINT;
+}
+
+async function togglePush() {
+  const wanted = pushToggle.checked;
+  pushToggle.disabled = true; // un seul changement à la fois
+  try {
+    if (!wanted) {
+      await disablePush();
+      showToastInfo("Ce téléphone ne recevra plus de notification.", "Notifications coupées");
+    } else if ((await enablePush()).delivered) {
+      showToastSuccess("Une notification d'essai vient de partir.", "Notifications activées");
+    } else {
+      showToastError("Téléphone enregistré, mais la notification d'essai n'est pas partie.", "Notifications");
+    }
+  } catch (err) {
+    console.error("[Réglages] Notifications :", err);
+    showToastError(err.message, "Notifications");
+  }
+  await refreshPush();
+}
+
 // Ouverture de la feuille : les champs reflètent les réglages enregistrés.
 export function loadSettings() {
   if (apiKeyInput) apiKeyInput.value = state.apiKey;
@@ -50,6 +80,7 @@ export function loadSettings() {
   if (vadSilenceSelect) vadSilenceSelect.value = String(state.vadSilenceMs || 2000);
   populateVoiceList(voiceSelect);
   refreshLlmStats();
+  refreshPush();
 }
 
 function save() {
@@ -95,6 +126,8 @@ export function initSettingsView({ close }) {
       else showToastSuccess("Mode au clic activé : micro coupé, musique à 100%.", "Micro au clic");
     });
   }
+
+  pushToggle.addEventListener("change", togglePush);
 
   if (form) {
     form.addEventListener("submit", (event) => {

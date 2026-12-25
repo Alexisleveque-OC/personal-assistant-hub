@@ -300,3 +300,55 @@ def test_latest_trophies_are_listed_on_top_of_the_trophies_sheet(page, base_url,
         assert "25 déc." in rows.first.inner_text()
     finally:
         db.delete_sport_session(session_id)
+
+
+@pytest.fixture
+def full_chromium(browser):
+    """Chromium complet : la version allégée utilisée par défaut refuse toute notification."""
+    try:
+        chromium = browser.browser_type.launch(channel="chromium")
+    except Exception as exc:
+        if os.environ.get("E2E_BROWSER_REQUIRED"):
+            raise
+        pytest.skip(f"Chromium complet indisponible : {exc}")
+    yield chromium
+    chromium.close()
+
+
+def test_push_message_is_shown_by_the_real_service_worker_and_settings_switch_is_usable(full_chromium, base_url):
+    """Vrai service worker : un message push (injecté par Chromium, sans réseau) affiche la notification du trophée."""
+    context = full_chromium.new_context(viewport={"width": 390, "height": 844}, permissions=["notifications"], locale="fr-FR")
+    try:
+        tab = context.new_page()
+        tab.goto(f"{base_url}/app")
+        tab.evaluate("navigator.serviceWorker.ready.then(() => true)")
+        cdp = context.new_cdp_session(tab)
+        registrations = []
+        cdp.on("ServiceWorker.workerRegistrationUpdated", lambda e: registrations.extend(e["registrations"]))
+        cdp.send("ServiceWorker.enable")
+        tab.wait_for_timeout(300)
+        cdp.send("ServiceWorker.deliverPushMessage", {
+            "origin": base_url, "registrationId": registrations[0]["registrationId"],
+            "data": json.dumps({"title": "🏆 Trophée débloqué", "body": "Lutin", "url": "/app?action=sport_gamification", "tag": "t"}),
+        })
+        shown = tab.evaluate("""async () => {
+          const reg = await navigator.serviceWorker.ready;
+          for (let i = 0; i < 50; i += 1) {
+            const list = await reg.getNotifications();
+            if (list.length) return list.map((n) => [n.title, n.body, n.data.url]);
+            await new Promise((r) => setTimeout(r, 100));
+          }
+          return [];
+        }""")
+        assert shown == [["🏆 Trophée débloqué", "Lutin", "/app?action=sport_gamification"]]
+
+        tab.goto(f"{base_url}/app")
+        tab.wait_for_selector("#view-home.active")
+        tab.click("#btn-open-drawer")
+        tab.wait_for_selector("#drawer.is-open")
+        tab.click('[data-section="reglages"]')
+        _wait_open(tab, "view-settings")
+        toggle = tab.locator("#push-toggle")
+        assert toggle.is_enabled() and not toggle.is_checked()
+    finally:
+        context.close()

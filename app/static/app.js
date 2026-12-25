@@ -18,6 +18,7 @@ import { initShell } from "./js/app_shell.js";
 import { initComposer } from "./js/composer.js";
 import { initHandsFreeSwitch } from "./js/hands_free.js";
 import { registerServiceWorker } from "./js/sw_register.js";
+import { syncPush } from "./js/push_notifications.js";
 
 // Export / Référence SpeechRecognition pour les vérifications de compatibilité
 export { SpeechRecognition };
@@ -90,6 +91,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // 11. Enregistrement PWA Service Worker
   registerServiceWorker();
+  syncPush().catch((err) => console.warn("[Notifications] Abonnement non renouvelé :", err));
 
   // 12. Initialisation File d'Attente Hors-Ligne & Synchronisation PWA
   const outboxIndicator = document.getElementById("offline-outbox-indicator");

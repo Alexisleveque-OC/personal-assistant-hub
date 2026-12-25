@@ -9,6 +9,7 @@ from app.core.database.conversation import ConversationStore
 from app.core.database.learnings import LearningsStore
 from app.core.database.llm_usage import LlmUsageStore
 from app.core.database.notes import NotesStore
+from app.core.database.push import PushStore
 from app.core.database.sport import SportStore
 
 PACKAGE = Path(__file__).resolve().parent.parent / "app" / "core" / "database"
@@ -24,6 +25,7 @@ PUBLIC_METHODS = {
     "get_sport_weekly_summary", "get_all_sport_weekly_summaries", "delete_sport_weekly_summary",
     "add_llm_usage", "get_llm_usage_totals",
     "learn_budget_alias", "get_budget_alias", "forget_budget_alias", "list_budget_aliases",
+    "get_or_create_vapid_key", "save_push_subscription", "delete_push_subscription", "list_push_subscriptions",
 }
 
 
@@ -35,7 +37,7 @@ def test_database_is_a_package_with_one_module_per_domain():
 
 
 def test_manager_assembles_the_domain_stores_with_the_same_public_interface():
-    for store in (ConversationStore, NotesStore, LearningsStore, SportStore, LlmUsageStore, BudgetAliasStore):
+    for store in (ConversationStore, NotesStore, LearningsStore, SportStore, LlmUsageStore, BudgetAliasStore, PushStore):
         assert issubclass(DatabaseManager, store)
     public = {name for name in dir(DatabaseManager) if not name.startswith("_")}
     assert public == PUBLIC_METHODS
@@ -49,6 +51,7 @@ def test_init_db_still_creates_every_table(tmp_path):
     assert {
         "conversation_logs", "conversation_feedbacks", "user_learnings", "second_brain_notes",
         "sport_sessions", "sport_weekly_summaries", "agent_undo_batches", "llm_usage", "budget_category_aliases",
+        "push_subscriptions", "push_vapid_key",
     } <= tables
 
 
