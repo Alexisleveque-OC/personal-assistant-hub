@@ -215,6 +215,12 @@ class GeminiClient:
 
         return sorted(self.get_candidate_models(), key=_rank, reverse=True)
 
+    async def fast_candidate_models(self) -> List[str]:
+        """Modèles rapides (Lite) seulement, pour ce qu'un écran attend ; tous les candidats si aucun Lite n'existe."""
+        await self.resolve_model()
+        candidates = self.get_candidate_models()
+        return [m for m in candidates if "lite" in m.lower()] or candidates
+
     def set_resolved_model(self, model: str) -> None:
         """Met à jour le modèle résolu actif."""
         self._resolved_model = model

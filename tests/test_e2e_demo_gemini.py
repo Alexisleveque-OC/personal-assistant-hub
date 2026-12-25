@@ -100,6 +100,27 @@ def test_sport_scenario_announces_only_the_demo_trophy(world):
     assert responses[-1].endswith("Trophée débloqué : Star du Tournage ! Raconter sa séance devant une caméra.")
 
 
+@pytest.mark.parametrize("today", [date(2026, 12, 25), date(2027, 1, 1), date(2027, 8, 13), date(2027, 3, 10)])
+def test_demo_history_already_holds_the_calendar_trophies(isolate_sqlite_database, today):
+    """Vu en CI le 25/12 : courir à Noël débloquait un second trophée pendant la démo."""
+    from app.core.sport_gamification_service import SportGamificationService
+    from tests.demo_scenarios import seed_sport_history
+
+    connector = SqlSportConnector(db_manager=isolate_sqlite_database)
+
+    def unlocked():
+        summary = SportGamificationService().compute_summary(connector.get_all_sessions(), reference_date=today)
+        return {b.id for b in summary.badges if b.is_unlocked}
+
+    seed_sport_history(isolate_sqlite_database, today)
+    before = unlocked()
+    isolate_sqlite_database.add_sport_session({
+        "date": today.isoformat(), "statut": "Réalisé", "type_seance": "Sortie Longue", "distance_km": 10.0,
+        "duree_secondes": 3570, "ressenti_rpe": 7, "meteo_note": 3, "remarques": "Courir devant la caméra",
+    })
+    assert unlocked() - before == {"secret_star_tournage"}
+
+
 def test_undo_between_takes_relocks_the_trophy(world):
     client = TestClient(app)
     play(client, [SPORT_PLAN, SPORT_DONE], "demo-sport-prise")
@@ -159,5 +180,5 @@ def test_demo_sport_history_never_completes_12_weeks_whatever_the_weekday(isolat
     rows = isolate_sqlite_database.get_sport_sessions()
     days = [SimpleNamespace(date=date.fromisoformat(str(r["date"]))) for r in rows] + [SimpleNamespace(date=today)]
 
-    assert len(rows) == 41  # 40 séances régulières + la pointe de vitesse
+    assert len(rows) == 44  # 40 séances régulières + la pointe de vitesse
     assert _best_week_streak(days, 3) < 12

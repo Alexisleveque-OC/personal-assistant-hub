@@ -1,5 +1,6 @@
 """Service d'intelligence de coaching running et de planification hebdomadaire proactive (Étape 6)."""
 from datetime import date, timedelta
+import asyncio
 import json
 import logging
 import re
@@ -90,6 +91,20 @@ RÈGLES PHYSIOLOGIQUES ET SÉCURITÉ :
 - Souhaits d'Alexis : Si Alexis formule un souhait (ex: "je veux faire 15 km samedi"), analyse-le avec ton œil de coach : valide-le ou préviens-le avec bienveillance dans `avis_sur_souhaits_alexis` s'il dépasse les limites de sécurité.
 - Ton oral concis : Génère un résumé oral direct, motivant et complice dans `spoken_summary` (2 phrases max).
 """
+
+BEST_MODEL_WAIT_SECONDS = 8.0  # au-delà, le plan du modèle rapide, demandé en même temps, est retenu
+
+
+class CoachUnavailableError(RuntimeError):
+    """Aucun modèle Gemini n'a produit de plan ; `failures` donne la cause de chacun."""
+
+    def __init__(self, failures: List[str]) -> None:
+        self.failures = failures
+        super().__init__(
+            f"Échec de la génération du plan d'entraînement par Gemini ({' ; '.join(failures)}). "
+            "Vérifiez votre connexion réseau et vos quotas d'API."
+        )
+
 
 GEMINI_WEEKLY_PLAN_SCHEMA = {
     "type": "OBJECT",
@@ -428,13 +443,43 @@ class SportCoachService:
         return plan
 
     async def _call_gemini_coach(self, system_prompt: str, user_prompt: str) -> SportWeeklyPlanProposal:
-        """Exécute l'appel Gemini API avec validation JSON stricte."""
-        candidates = await self.gemini_client.premium_candidate_models()
-        last_exception = None
+        """Plan du meilleur modèle s'il arrive à temps, sinon celui d'un modèle rapide (Lite) interrogé en parallèle.
 
+        Les meilleurs modèles sont souvent saturés (mesuré le 24/12 : aucune réponse en 60 s, contre 2 à 3 s pour Lite) :
+        les attendre tour à tour portait le planning à 40-60 s, pour finir sur Lite.
+        """
+        prompt = f"{system_prompt}\n\n{user_prompt}"
+        candidates = await self.gemini_client.premium_candidate_models()
+        fast = [m for m in candidates if "lite" in m.lower()]
+        best = [m for m in candidates if m not in fast]
+        if not best or not fast:
+            return await self._first_plan(candidates, prompt)
+
+        best_plan = asyncio.create_task(self._first_plan(best, prompt))
+        fast_plan = asyncio.create_task(self._first_plan(fast, prompt))
+        try:
+            await asyncio.wait({best_plan}, timeout=BEST_MODEL_WAIT_SECONDS)
+            if best_plan.done() and best_plan.exception() is None:
+                return best_plan.result()
+            try:
+                return await fast_plan
+            except CoachUnavailableError as fast_error:
+                try:
+                    return await best_plan
+                except CoachUnavailableError as best_error:
+                    raise CoachUnavailableError(best_error.failures + fast_error.failures) from fast_error
+        finally:
+            tasks = (best_plan, fast_plan)
+            for task in tasks:
+                task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
+
+    async def _first_plan(self, candidates: List[str], prompt: str) -> SportWeeklyPlanProposal:
+        """Premier plan valide, modèles essayés dans l'ordre (sortie JSON structurée)."""
+        failures: List[str] = []
         payload = {
             "contents": [
-                {"role": "user", "parts": [{"text": f"{system_prompt}\n\n{user_prompt}"}]}
+                {"role": "user", "parts": [{"text": prompt}]}
             ],
             "generationConfig": {
                 "temperature": 0.2,
@@ -451,8 +496,8 @@ class SportCoachService:
                     response = await http_client.post(url, headers={"x-goog-api-key": self.gemini_client.api_key}, json=payload)
                     if response.status_code == 429:
                         self.gemini_client.mark_model_temporarily_unavailable(candidate, 60.0)
-                        continue
-                    if response.status_code in (503, 404):
+                    if response.status_code in (429, 503, 404):
+                        failures.append(f"{candidate} : HTTP {response.status_code}")
                         continue
                     response.raise_for_status()
                     data = response.json()
@@ -473,11 +518,8 @@ class SportCoachService:
                 return SportWeeklyPlanProposal.model_validate(parsed_dict)
 
             except Exception as exc:
-                last_exception = exc
-                logger.warning(f"Échec de l'appel coach Gemini sur le modèle {candidate} : {exc}")
+                failures.append(f"{candidate} : {type(exc).__name__} {exc}".rstrip())
+                logger.warning(f"Échec de l'appel coach Gemini sur le modèle {failures[-1]}")
                 continue
 
-        raise RuntimeError(
-            f"Échec de la génération du plan d'entraînement par Gemini : {last_exception}. "
-            "Vérifiez votre connexion réseau et vos quotas d'API."
-        )
+        raise CoachUnavailableError(failures)

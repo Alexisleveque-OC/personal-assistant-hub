@@ -1,9 +1,12 @@
-"""Sport en production : meilleurs modèles Gemini d'abord (3.8 → 3.6 → 3.5 Lite), relais au modèle inférieur sur quota.
+"""Sport en production : meilleurs modèles Gemini d'abord (3.8 → 3.6 → 3.5 Lite), relais au modèle inférieur sur quota,
+sauf le conseil chargé avec la page Sport (modèle rapide).
 
 Les autres usages (agent, NLU, rayons) restent sur le modèle à gros quota (3.5 Flash Lite, 500 req/j) : un succès du
 sport ne doit jamais promouvoir 3.8 (20 req/j) en tête des candidats de toute l'application.
 """
+import asyncio
 import json
+import time
 from datetime import date
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -88,21 +91,100 @@ async def test_sport_coach_plan_falls_back_to_lower_models_on_quota():
         with pytest.raises(RuntimeError):
             await service._call_gemini_coach("système", "utilisateur")
 
-    assert _tried_models(mock_post)[:4] == [
-        "gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite",
-    ]
+    tried = _tried_models(mock_post)
+    assert [m for m in tried if "lite" not in m] == ["gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.6-flash"]
+    assert [m for m in tried if "lite" in m] == ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]
 
 
-@pytest.mark.asyncio
-async def test_sport_coach_tip_uses_the_best_model_without_promoting_it():
+async def _coach_tip(response) -> tuple:
     from app.routers import sport as sport_router
 
     client = _discovered_client()
-    ok = _response(200, json.dumps({"message": "Bonne sortie !", "niveau": "info"}))
     with patch("app.core.llm.gemini_client.get_gemini_client", return_value=client), \
-         patch("httpx.AsyncClient.post", new_callable=AsyncMock, return_value=ok) as mock_post:
-        tip = await sport_router._call_gemini_coach_tip({"forme": "bonne"})
+         patch("httpx.AsyncClient.post", new_callable=AsyncMock, return_value=response) as mock_post:
+        try:
+            return await sport_router._call_gemini_coach_tip({"forme": "bonne"}), _tried_models(mock_post)
+        except RuntimeError as exc:
+            return exc, _tried_models(mock_post)
 
+
+@pytest.mark.asyncio
+async def test_sport_page_tip_uses_the_fast_model():
+    """Conseil chargé avec la page Sport : la vitesse d'abord (Alexis, 25/12) ; les meilleurs modèles vont au planning."""
+    tip, tried = await _coach_tip(_response(200, json.dumps({"message": "Bonne sortie !", "niveau": "info"})))
     assert tip.message == "Bonne sortie !"
-    assert _tried_models(mock_post) == ["gemini-3.8-flash"]
-    assert client.get_candidate_models()[0] == "gemini-3.5-flash-lite"
+    assert tried == ["gemini-3.5-flash-lite"]
+
+
+@pytest.mark.asyncio
+async def test_sport_page_never_waits_for_the_best_models():
+    """Modèles rapides en panne : la page affiche le conseil calculé localement, sans attendre les modèles saturés."""
+    error, tried = await _coach_tip(_response(429))
+    assert isinstance(error, RuntimeError)
+    assert tried == ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]
+
+
+# --- Planning de la semaine : 40 à 60 s en prod, chaque modèle saturé étant attendu tour à tour (mesuré le 24/12) ----
+
+def _plan(summary: str) -> str:
+    return json.dumps({
+        "semaine": 53, "annee": 2026, "est_semaine_repos": False, "analyse_historique": "Stable.",
+        "km_effort_total_prevu": 12.0, "plafond_recommande": 13.0, "respecte_regle_10_pct": True,
+        "conseil_blessure_periostite": "Chemins souples.", "spoken_summary": summary,
+        "seances": [{"jour": "Jeudi", "type_seance": "EF", "duree_minutes": 30, "programme": "Footing"}],
+    })
+
+
+async def _coach_answer(answers, wait: float = 0.2):
+    """Plan retenu, durée et modèles interrogés. `answers` : (délai, statut) par modèle, sinon HTTP 503 immédiat."""
+    from app.connectors.sheets.sport_connector import SportConnector
+    from app.core import sport_coach_service as coach
+
+    tried = []
+
+    async def post(self, url, **kwargs):
+        model = url.split("/models/")[1].split(":")[0]
+        tried.append(model)
+        delay, status = answers.get(model, (0, 503))
+        await asyncio.sleep(delay)
+        return _response(status, _plan(model))
+
+    service = coach.SportCoachService(connector=MagicMock(spec=SportConnector), gemini_client=_discovered_client())
+    start = time.perf_counter()
+    with patch("httpx.AsyncClient.post", post), patch.object(coach, "BEST_MODEL_WAIT_SECONDS", wait):
+        plan = await service._call_gemini_coach("système", "utilisateur")
+    return plan.spoken_summary, time.perf_counter() - start, tried
+
+
+@pytest.mark.asyncio
+async def test_stuck_best_models_are_not_waited_one_after_the_other():
+    stuck = {m: (30, 200) for m in ("gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.6-flash")}
+    model, seconds, tried = await _coach_answer({**stuck, "gemini-3.5-flash-lite": (0.05, 200)})
+
+    assert model == "gemini-3.5-flash-lite"
+    assert seconds < 1
+    assert sorted(tried) == ["gemini-3.5-flash-lite", "gemini-3.8-flash"]  # quota des autres modèles épargné
+
+
+@pytest.mark.asyncio
+async def test_best_model_is_kept_when_it_answers_in_time():
+    model, _, _ = await _coach_answer({"gemini-3.8-flash": (0.1, 200), "gemini-3.5-flash-lite": (0, 200)}, wait=5)
+    assert model == "gemini-3.8-flash"
+
+
+@pytest.mark.asyncio
+async def test_overloaded_best_models_hand_over_without_waiting_the_whole_delay():
+    model, seconds, _ = await _coach_answer({"gemini-3.5-flash-lite": (0.05, 200)}, wait=30)
+    assert model == "gemini-3.5-flash-lite" and seconds < 1
+
+
+@pytest.mark.asyncio
+async def test_best_model_is_still_awaited_when_the_fast_one_fails():
+    model, _, _ = await _coach_answer({"gemini-3.8-flash": (0.5, 200)}, wait=0.1)
+    assert model == "gemini-3.8-flash"
+
+
+@pytest.mark.asyncio
+async def test_error_names_every_model_and_its_cause():
+    with pytest.raises(RuntimeError, match="gemini-3.8-flash : HTTP 503.*gemini-3.5-flash-lite : HTTP 503"):
+        await _coach_answer({})
