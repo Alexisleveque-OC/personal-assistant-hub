@@ -179,6 +179,12 @@ select.chip { -webkit-appearance: none; appearance: none; background: var(--fiel
 .trophies__count-value { font-size: 34px; font-weight: 800; letter-spacing: -1px; line-height: 1; }
 .trophies__count-total { font-size: 15px; font-weight: 700; letter-spacing: 0; color: var(--muted); }
 .trophies__count-pct { font-size: 15px; font-weight: 800; color: var(--accent); }
+.trophies__latest { flex-direction: row; align-items: center; gap: 12px; padding: 10px 16px; }
+.trophies__latest-emoji { font-size: 28px; }
+.trophies__latest-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.trophies__latest-text strong { font-size: 15px; font-weight: 800; line-height: 1.3; }
+.trophies__latest-text span { font-size: var(--fs-xs); color: var(--muted); }
+.trophies__latest-when { font-size: var(--fs-xs); font-weight: 700; color: var(--accent); white-space: nowrap; }
 .trophies__milestone { align-items: center; gap: 14px; }
 .trophies__milestone-emoji { font-size: 40px; }
 .trophies__milestone-text { flex: 1; display: flex; flex-direction: column; gap: 6px; }

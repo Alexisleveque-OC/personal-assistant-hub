@@ -138,3 +138,27 @@ console.log(JSON.stringify([
         [{"emoji": "🗼", "headline": "1,7 × la tour Eiffel", "detail": "517 m de D+ cumulés"},
          {"emoji": "🚀", "headline": "Objectif Alunissage", "detail": "Plus que 384 315 km"}],
     ]
+
+
+def test_latest_trophies_cover_every_category_most_recent_first():
+    """Demande du 25/12 : retrouver un déblocage qu'on n'a pas vu passer, légendaires compris."""
+    out = _run(f"""
+const extra = [
+  {{ id: "l", title: "Titan", description: "Très loin", icon: "🪐", category: "distance", is_unlocked: true, unlocked_at: "2026-11-15", rarity: "mythique" }},
+  {{ id: "x", title: "Sans date", description: "", icon: "❔", category: "secret", is_unlocked: true, unlocked_at: null, rarity: "or" }},
+];
+const latest = latestTrophies([...{BADGES}, ...extra], "2026-11-16");
+console.log(JSON.stringify([latest.map((t) => [t.id, t.when]), latest[0], latestTrophies([], "2026-11-16")]));
+""")
+    assert out[0] == [["l", "hier"], ["e", "12 nov."], ["a", "4 oct."]]
+    assert out[1] == {"id": "l", "emoji": "🪐", "name": "Titan", "desc": "Très loin", "tier": "mythique", "when": "hier"}
+    assert out[2] == []
+
+
+def test_latest_trophies_are_limited_to_five():
+    out = _run("""
+const badges = Array.from({ length: 8 }, (_, i) => ({ id: `t${i}`, title: "T", description: "D", icon: "🏅", category: "distance",
+  is_unlocked: true, unlocked_at: `2026-11-0${i + 1}`, rarity: "or" }));
+console.log(JSON.stringify(latestTrophies(badges, "2026-11-08").map((t) => [t.id, t.when])));
+""")
+    assert out == [["t7", "aujourd'hui"], ["t6", "hier"], ["t5", "6 nov."], ["t4", "5 nov."], ["t3", "4 nov."]]
