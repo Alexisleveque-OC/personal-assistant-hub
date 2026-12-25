@@ -1,4 +1,5 @@
-"""Sport en production : meilleurs modèles Gemini d'abord (3.8 → 3.6 → 3.5 Lite), relais au modèle inférieur sur quota.
+"""Sport en production : meilleurs modèles Gemini d'abord (3.8 → 3.6 → 3.5 Lite), relais au modèle inférieur sur quota,
+sauf le conseil chargé avec la page Sport (modèle rapide).
 
 Les autres usages (agent, NLU, rayons) restent sur le modèle à gros quota (3.5 Flash Lite, 500 req/j) : un succès du
 sport ne doit jamais promouvoir 3.8 (20 req/j) en tête des candidats de toute l'application.
@@ -95,19 +96,32 @@ async def test_sport_coach_plan_falls_back_to_lower_models_on_quota():
     assert [m for m in tried if "lite" in m] == ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]
 
 
-@pytest.mark.asyncio
-async def test_sport_coach_tip_uses_the_best_model_without_promoting_it():
+async def _coach_tip(response) -> tuple:
     from app.routers import sport as sport_router
 
     client = _discovered_client()
-    ok = _response(200, json.dumps({"message": "Bonne sortie !", "niveau": "info"}))
     with patch("app.core.llm.gemini_client.get_gemini_client", return_value=client), \
-         patch("httpx.AsyncClient.post", new_callable=AsyncMock, return_value=ok) as mock_post:
-        tip = await sport_router._call_gemini_coach_tip({"forme": "bonne"})
+         patch("httpx.AsyncClient.post", new_callable=AsyncMock, return_value=response) as mock_post:
+        try:
+            return await sport_router._call_gemini_coach_tip({"forme": "bonne"}), _tried_models(mock_post)
+        except RuntimeError as exc:
+            return exc, _tried_models(mock_post)
 
+
+@pytest.mark.asyncio
+async def test_sport_page_tip_uses_the_fast_model():
+    """Conseil chargé avec la page Sport : la vitesse d'abord (Alexis, 25/12) ; les meilleurs modèles vont au planning."""
+    tip, tried = await _coach_tip(_response(200, json.dumps({"message": "Bonne sortie !", "niveau": "info"})))
     assert tip.message == "Bonne sortie !"
-    assert _tried_models(mock_post) == ["gemini-3.8-flash"]
-    assert client.get_candidate_models()[0] == "gemini-3.5-flash-lite"
+    assert tried == ["gemini-3.5-flash-lite"]
+
+
+@pytest.mark.asyncio
+async def test_sport_page_never_waits_for_the_best_models():
+    """Modèles rapides en panne : la page affiche le conseil calculé localement, sans attendre les modèles saturés."""
+    error, tried = await _coach_tip(_response(429))
+    assert isinstance(error, RuntimeError)
+    assert tried == ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]
 
 
 # --- Planning de la semaine : 40 à 60 s en prod, chaque modèle saturé étant attendu tour à tour (mesuré le 24/12) ----

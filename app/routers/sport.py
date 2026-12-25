@@ -77,7 +77,7 @@ async def _call_gemini_coach_tip(context: Dict[str, Any]) -> SportCoachTip:
         f"Réponds UNIQUEMENT sous forme d'un objet JSON strict avec deux champs : 'message' (str) et 'niveau' ('info' | 'vigilance' | 'alerte')."
     )
 
-    candidates = await gemini_client.premium_candidate_models()
+    candidates = await gemini_client.fast_candidate_models()  # la page attend ce conseil
     for candidate in candidates:
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{candidate}:generateContent"
         payload = {
