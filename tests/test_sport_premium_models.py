@@ -209,3 +209,35 @@ async def test_best_model_is_still_awaited_when_the_fast_one_fails():
 async def test_error_names_every_model_and_its_cause():
     with pytest.raises(RuntimeError, match="gemini-3.8-flash : HTTP 503.*gemini-3.5-flash-lite : HTTP 503"):
         await _coach_answer({})
+
+
+# --- Aucun écran n'attend les modèles lents (demande d'Alexis du 27/12) ----
+
+@pytest.mark.asyncio
+async def test_swile_capture_is_read_by_the_fast_model():
+    from app.core.vision.swile_vision_service import SwileVisionService
+
+    reply = _response(200, json.dumps({"is_swile": True, "solde": None, "lignes": []}))
+    with patch("httpx.AsyncClient.post", new_callable=AsyncMock, side_effect=[_response(503), reply]) as mock_post:
+        capture = await SwileVisionService(gemini_client=_discovered_client()).analyze_screenshot(b"img")
+
+    assert capture.is_swile
+    assert _tried_models(mock_post) == ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]
+
+
+def test_a_slow_model_that_helped_once_does_not_become_the_default():
+    """Vu en prod : après un dépannage par un modèle lent, les échanges suivants restaient dessus (jusqu'à 46 s)."""
+    client = _discovered_client()
+    client.set_active_working_model("gemini-3.6-flash")
+    assert client._resolved_model == "gemini-3.5-flash-lite"
+    assert client.get_candidate_models()[0] == "gemini-3.5-flash-lite"
+
+    client.set_active_working_model("gemini-3.1-flash-lite")  # entre modèles rapides, celui qui répond reste devant
+    assert client.get_candidate_models()[0] == client._resolved_model == "gemini-3.1-flash-lite"
+
+
+def test_without_any_fast_model_the_working_one_is_promoted():
+    client = GeminiClient(api_key="fake-key")
+    client._candidate_models = ["gemini-3.6-flash", "gemini-3.5-flash"]
+    client.set_active_working_model("gemini-3.5-flash")
+    assert client.get_candidate_models()[0] == client._resolved_model == "gemini-3.5-flash"

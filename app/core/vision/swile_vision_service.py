@@ -68,7 +68,7 @@ class SwileVisionService:
         """Lève VisionServiceUnavailableError si la clé est absente ou si tous les modèles échouent."""
         raw = await generate_vision_json(
             self.gemini_client, image_bytes, mime_type, self.build_prompt(), GEMINI_SWILE_VISION_SCHEMA,
-            tag="SwileVisionService",
+            tag="SwileVisionService", fast_first=True,  # meilleurs modèles saturés : voir scripts/bench_captures.py
         )
         return SwileCapture.model_validate(raw)
 
