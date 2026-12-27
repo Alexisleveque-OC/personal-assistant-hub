@@ -35,7 +35,7 @@
 ## Historique des sessions
 ### 2026-12-27 14:00 — Captures Swile et derniers modèles lents
 - Constat (vrai Gemini, captures fictives) : 49 à 70 s par capture Swile. Journal de prod : l'agent est sain (4 échanges sur 53 au-dessus de 8 s depuis le 1/12) ; en octobre-novembre, un modèle lent restait en tête après un dépannage.
-- Fait : captures Swile lues par un modèle rapide d'abord ; un modèle lent ne peut plus devenir le premier choix de l'application ; `scripts/bench_captures.py` (sport et Swile), suite `mesure-capture-swile`.
+- Fait : captures Swile lues par un modèle rapide d'abord, quitté au bout de 10 s s'il se fige (sport aussi) ; un modèle lent ne peut plus devenir le premier choix de l'application ; `scripts/bench_captures.py` (sport et Swile), suite `mesure-capture-swile`.
 - Décision : seul le planning de la semaine attend encore le meilleur modèle, 8 s au plus (choix d'Alexis du 25/12).
 - À voir : photo du second cerveau, un seul modèle essayé, `gemini-2.5-flash` (retiré) tant qu'aucun modèle n'est résolu ; le contenu de la photo n'est alors pas lu.
 ### 2026-12-27 10:00 — Détail d'un trophée : ce qui l'a débloqué, date, séance
