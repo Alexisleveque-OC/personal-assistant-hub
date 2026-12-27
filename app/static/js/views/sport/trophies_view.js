@@ -4,7 +4,8 @@ import { fetchSportGamificationData } from "../../api.js";
 import {
   TROPHY_TABS, trophiesForTab, trophyOverview, latestTrophies, imminentMilestone, exploits, recordTile, equivalence,
 } from "../../trophies_model.js";
-import { el, button } from "./dom.js";
+import { el, button, progressBar } from "./dom.js";
+import { initTrophyDetail, openTrophyDetail, refreshOpenTrophy } from "./trophy_detail_view.js";
 
 export const TROPHIES_SHEET_ID = "view-sport-trophies";
 
@@ -18,18 +19,6 @@ const todayIso = () => {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 };
-
-function progressBar(pct, extraClass = "") {
-  const bar = el("div", `progress ${extraClass}`.trim());
-  bar.setAttribute("role", "progressbar");
-  bar.setAttribute("aria-valuemin", "0");
-  bar.setAttribute("aria-valuemax", "100");
-  bar.setAttribute("aria-valuenow", String(pct));
-  const fill = el("span");
-  fill.style.setProperty("--value", `${pct}%`);
-  bar.append(fill);
-  return bar;
-}
 
 function sectionBlock(title, ...children) {
   const block = el("div", "trophies__section");
@@ -51,11 +40,17 @@ function overviewCard() {
   return card;
 }
 
+// Toucher un trophée ouvre son détail.
+function opensDetail(node, badgeId) {
+  node.addEventListener("click", () => openTrophyDetail(data.badges.find((b) => b.id === badgeId), node));
+  return node;
+}
+
 function latestRow(trophy) {
-  const row = el("div", "card trophies__latest");
+  const row = opensDetail(button("card trophies__latest"), trophy.id);
   const emoji = el("span", "emoji trophies__latest-emoji", trophy.emoji);
   emoji.setAttribute("aria-hidden", "true");
-  const text = el("div", "trophies__latest-text");
+  const text = el("span", "trophies__latest-text");
   text.append(el("strong", null, trophy.name), el("span", null, trophy.desc));
   row.append(emoji, text, el("span", "trophies__latest-when", trophy.when));
   return row;
@@ -71,10 +66,11 @@ function milestoneCard(milestone) {
 }
 
 function trophyCard(card) {
-  const node = el("div", `trophy ${card.unlocked ? "is-unlocked" : "is-locked"}${card.justUnlocked ? " just-unlocked" : ""}`);
+  const node = button(`trophy ${card.unlocked ? "is-unlocked" : "is-locked"}${card.justUnlocked ? " just-unlocked" : ""}`);
   node.dataset.tier = card.tier;
   node.dataset.trophyId = card.id;
-  const top = el("div", "trophy__top");
+  opensDetail(node, card.id);
+  const top = el("span", "trophy__top");
   const emoji = el("span", "emoji trophy__emoji", card.emoji);
   emoji.setAttribute("aria-hidden", "true");
   top.append(emoji, el("span", "trophy__tier", card.tierLabel));
@@ -177,6 +173,7 @@ async function load() {
   try {
     data = await fetchSportGamificationData();
     render();
+    refreshOpenTrophy(data.badges);
   } catch (err) {
     console.error("[Trophées] Chargement impossible :", err);
     body().replaceChildren(el("p", "trophies__status", `Impossible de charger les trophées (${err.message}).`));
@@ -195,5 +192,6 @@ export function refreshOpenTrophies() {
 
 export function initTrophies(sheetManager) {
   manager = sheetManager;
+  initTrophyDetail(manager);
   document.getElementById("btn-trophies-close").addEventListener("click", () => manager.closeAll());
 }

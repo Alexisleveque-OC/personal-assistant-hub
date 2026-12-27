@@ -162,3 +162,23 @@ const badges = Array.from({ length: 8 }, (_, i) => ({ id: `t${i}`, title: "T", d
 console.log(JSON.stringify(latestTrophies(badges, "2026-11-08").map((t) => [t.id, t.when])));
 """)
     assert out == [["t7", "aujourd'hui"], ["t6", "hier"], ["t5", "6 nov."], ["t4", "5 nov."], ["t3", "4 nov."]]
+
+
+def test_trophy_detail_gives_full_date_reason_and_session_once_unlocked():
+    out = _run("""
+const wind = { id: "w", title: "Marcheur", description: "Fendre l'air", icon: "💨", category: "pop_culture", is_unlocked: true,
+  unlocked_at: "2026-12-20", unlocked_session_id: 42, unlock_reason: "Tu as écrit « rafales ».", rarity: "argent" };
+const dist = { id: "d", title: "Trident", description: "300 km", icon: "🔱", category: "distance", is_unlocked: false,
+  unlocked_at: null, unlocked_session_id: null, unlock_reason: null, current_value: 150, target_value: 300, unit: "km", progress_pct: 50, rarity: "argent" };
+const secret = { ...dist, id: "s", title: "Badge Secret 🎄", description: "Avant ou après la dinde ?", is_secret: true, target_value: 1, unit: null };
+console.log(JSON.stringify([wind, dist, secret, { ...wind, unlocked_session_id: null }].map(trophyDetail)));
+""")
+    wind, dist, secret, without_session = out
+    assert wind == {
+        "id": "w", "emoji": "💨", "name": "Marcheur", "desc": "Fendre l'air", "tier": "argent", "tierLabel": "ARGENT",
+        "unlocked": True, "date": "Dimanche 20 décembre 2026", "reason": "Tu as écrit « rafales ».",
+        "session": {"id": 42, "date": "2026-12-20"}, "progressPct": None, "progressLabel": None,
+    }
+    assert (dist["unlocked"], dist["date"], dist["session"], dist["progressLabel"]) == (False, None, None, "150 / 300 km · 50 %")
+    assert (secret["desc"], secret["progressPct"]) == ("Avant ou après la dinde ?", None)
+    assert without_session["session"] is None and without_session["date"]

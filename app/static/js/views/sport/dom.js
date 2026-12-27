@@ -73,6 +73,19 @@ export function sessionLink(row, { detailed = false } = {}) {
   return link;
 }
 
+// Jauge de progression (role="progressbar").
+export function progressBar(pct, extraClass = "") {
+  const bar = el("div", `progress ${extraClass}`.trim());
+  bar.setAttribute("role", "progressbar");
+  bar.setAttribute("aria-valuemin", "0");
+  bar.setAttribute("aria-valuemax", "100");
+  bar.setAttribute("aria-valuenow", String(pct));
+  const fill = el("span");
+  fill.style.setProperty("--value", `${pct}%`);
+  bar.append(fill);
+  return bar;
+}
+
 export function emptyNote(text) {
   return el("p", "sport-empty muted", text);
 }

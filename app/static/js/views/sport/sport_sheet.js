@@ -35,7 +35,11 @@ export function loadSport() {
 export { openTrophies };
 
 export function initSportSheet(manager) {
-  const reload = () => showSportView(state.currentSportSubview);
+  // Séance modifiée ou supprimée, y compris ouverte depuis un trophée : les trophées ouverts sont relus aussi.
+  const reload = () => {
+    showSportView(state.currentSportSubview);
+    refreshOpenTrophies();
+  };
   const openSession = (session, trigger) => openSessionDetail(session, trigger);
 
   initPeriodViews({ openSession, showWeek: () => showSportView("week") });

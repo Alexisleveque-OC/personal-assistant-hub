@@ -302,6 +302,43 @@ def test_latest_trophies_are_listed_on_top_of_the_trophies_sheet(page, base_url,
         db.delete_sport_session(session_id)
 
 
+def test_touching_a_trophy_explains_it_and_leads_to_its_session(page, base_url, e2e_server):
+    """Demande du 27/12 : ce qui a débloqué le trophée, la date exacte et un lien vers la séance."""
+    from app.core.database import DatabaseManager
+
+    db = DatabaseManager(db_path=str(e2e_server[1]))
+    session_id = db.add_sport_session({
+        "date": "2025-12-25", "statut": "Réalisé", "type_seance": "EF", "distance_km": 5.3, "duree_secondes": 1900,
+    })
+    try:
+        page.goto(f"{base_url}/app?action=sport_gamification")
+        page.locator(".trophies__latest", has_text="Lutin Coureur").click()
+        _wait_open(page, "view-sport-trophy")
+        detail = page.locator("#trophy-body")
+        for text in ("Lutin Coureur", "Courir le jour de Noël", "Séance du 25 décembre 2025.", "Jeudi 25 décembre 2025"):
+            assert text in detail.inner_text()
+
+        detail.get_by_role("button", name="Voir la séance").click()
+        _wait_open(page, "view-sport-session")
+        assert page.inner_text("#sport-session-title") == "Jeu. 25 déc."
+
+        # Séance supprimée depuis là : le trophée affiché se reverrouille.
+        page.on("dialog", lambda dialog: dialog.accept())
+        page.click("#btn-sport-session-delete")
+        detail.get_by_text("Pas encore débloqué").wait_for()
+        assert "Lutin Coureur" not in detail.inner_text()
+        page.click("#view-sport-trophy [data-sheet-close]")
+        assert _is_open(page, "view-sport-trophies")
+
+        # Une carte verrouillée s'ouvre aussi, avec sa progression.
+        page.locator(".trophy.is-locked").first.click()
+        _wait_open(page, "view-sport-trophy")
+        assert "Pas encore débloqué" in detail.inner_text()
+        assert detail.get_by_role("button", name="Voir la séance").count() == 0
+    finally:
+        db.delete_sport_session(session_id)
+
+
 def test_push_message_reaches_the_real_service_worker_and_settings_switch_is_usable(browser, base_url):
     """Vrai message push (injecté par Chromium, sans réseau) et vrai service worker.
 

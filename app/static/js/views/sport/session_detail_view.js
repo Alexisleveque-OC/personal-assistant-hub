@@ -57,6 +57,18 @@ export function openSessionDetail(session, trigger) {
   manager.openSheet(DETAIL_SHEET_ID, trigger);
 }
 
+// Ouverture depuis un trophée, qui ne connaît que l'identifiant et le jour de la séance.
+export async function openSessionById({ id, date }, trigger) {
+  try {
+    const { sessions } = await fetchSportSessionsData({ date_from: date, date_to: date, limit: 20 });
+    const session = sessions.find((s) => s.id === id);
+    if (session) openSessionDetail(session, trigger);
+    else showToastInfo("Cette séance n'est plus à cette date.", "Sport");
+  } catch (err) {
+    showToastError(`Ouverture de la séance impossible : ${err.message}`, "Sport");
+  }
+}
+
 // Séance modifiée par le formulaire (réponse du PATCH) : affichée sans recharger.
 export function showUpdatedSession(session) {
   if (!openSession || session.id !== openSessionId) return;

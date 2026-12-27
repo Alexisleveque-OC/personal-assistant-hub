@@ -432,6 +432,16 @@
       <div class="sheet__body trophies" id="trophies-body"></div>
     </section>
 
+    <!-- Détail d'un trophée (feuille empilée) : raison et date du déblocage, lien vers la séance -->
+    <section class="sheet sheet--stacked" id="view-sport-trophy" role="dialog" aria-modal="true" aria-labelledby="sport-trophy-title" aria-hidden="true" tabindex="-1" inert>
+      <span class="sheet__handle" aria-hidden="true"></span>
+      <div class="sheet__header">
+        <button type="button" class="icon-btn" data-sheet-close aria-label="Retour aux trophées"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+        <h2 class="sheet__title" id="sport-trophy-title">Trophée</h2>
+      </div>
+      <div class="sheet__body trophies" id="trophy-body"></div>
+    </section>
+
     <!-- Détail d'une séance (feuille empilée) : la barre de saisie corrige la séance ouverte -->
     <section class="sheet sheet--stacked" id="view-sport-session" role="dialog" aria-modal="true" aria-labelledby="sport-session-title" aria-hidden="true" tabindex="-1" inert>
       <span class="sheet__handle" aria-hidden="true"></span>

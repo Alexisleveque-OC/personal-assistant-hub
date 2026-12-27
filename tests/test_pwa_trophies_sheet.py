@@ -36,3 +36,12 @@ console.log(JSON.stringify([sectionForSheet("view-sport-trophies"), STACKED_SHEE
     result = subprocess.run([NODE, "--input-type=module"], input=source, capture_output=True, text=True, timeout=60)
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout) == ["sport", None]
+
+
+def test_trophy_detail_is_a_stacked_sheet_of_sport():
+    html = rendered_html()
+    sheet = section(html, "view-sport-trophy")
+    assert 'class="sheet sheet--stacked"' in html.split('id="view-sport-trophy"')[0][-80:]
+    assert 'data-sheet-close aria-label="Retour aux trophées"' in sheet and 'id="trophy-body"' in sheet
+    assert '"view-sport-trophy": { section: "sport", placeholder: null }' in _static("js/ui_shell.js")
+    assert "/static/js/views/sport/trophy_detail_view.js" in _static("sw.js")
