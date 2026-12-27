@@ -18,7 +18,8 @@
 - Actions GitHub sur Node 20 (déprécié) : à mettre à jour.
 
 ## À faire
-- [ ] PR « captures Swile rapides » : merge, test final. (PR #20 et #21 mergées et déployées le 27/12.)
+- [ ] PR « actions GitHub à jour » : merge, puis vérifier que le déploiement passe (connexion Google Cloud non testable avant). (PR #20 à #22 mergées le 27/12.)
+- [ ] En pause, le temps qu'Alexis voie à l'usage (27/12) : photo du second cerveau, « plutôt mercredi », `correct_budget_category` sans limite de 10 minutes, navigation.
 - [ ] Planning : un jour souhaité hors semaine type (« plutôt mercredi ») reste impossible pour le coach, limité à lundi, mardi, jeudi et samedi sauf jour refusé.
 - [ ] Otis fiable, étape 1 (PR #12 mergée le 22/12) : relire `claim_check` dans le journal de prod après une ou deux semaines.
 - [ ] PR #11 « barre de saisie » (mergée le 22/12) : gestes de la PR sur le téléphone.
@@ -30,9 +31,11 @@
 - [ ] Fiabiliser la compréhension des commandes : (faits le 22/12 : étape 1, actions annoncées à tort ; étape 2, question du rayon et semaine visée par le planning) ; lecture de capture sport : PR #21 ; captures Swile : fait le 27/12.
 - [ ] Vérifier que les retours « Journal & feedback » s'enregistrent en prod (aucun lu le 17/12).
 - [ ] Refonte UX/UI mobile (navigation pénible), sans look « premium IA ».
-- [ ] Mettre à jour les actions GitHub (Node 20 déprécié).
 
 ## Historique des sessions
+### 2026-12-27 16:00 — Actions GitHub à jour
+- Fait (accord d'Alexis pour toucher au déploiement) : `checkout` v7, `setup-python` v7, `google-github-actions/auth` et `setup-gcloud` v3 (Node 24) ; aucun réglage ni secret modifié.
+- Suite : après le merge, contrôler le déploiement ; puis choisir avec Alexis la prochaine évolution de `SPEC.md`.
 ### 2026-12-27 14:00 — Captures Swile et derniers modèles lents
 - Constat (vrai Gemini, captures fictives) : 49 à 70 s par capture Swile. Journal de prod : l'agent est sain (4 échanges sur 53 au-dessus de 8 s depuis le 1/12) ; en octobre-novembre, un modèle lent restait en tête après un dépannage.
 - Fait : captures Swile lues par un modèle rapide d'abord, quitté au bout de 10 s s'il se fige (sport aussi) ; un modèle lent ne peut plus devenir le premier choix de l'application ; `scripts/bench_captures.py` (sport et Swile), suite `mesure-capture-swile`.
