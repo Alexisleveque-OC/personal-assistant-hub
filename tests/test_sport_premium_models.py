@@ -10,6 +10,7 @@ import time
 from datetime import date
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import httpx
 import pytest
 
 from app.core.llm.gemini_client import GeminiClient
@@ -241,3 +242,16 @@ def test_without_any_fast_model_the_working_one_is_promoted():
     client._candidate_models = ["gemini-3.6-flash", "gemini-3.5-flash"]
     client.set_active_working_model("gemini-3.5-flash")
     assert client.get_candidate_models()[0] == client._resolved_model == "gemini-3.5-flash"
+
+
+@pytest.mark.asyncio
+async def test_a_frozen_fast_model_is_left_after_ten_seconds():
+    """Modèle rapide figé 25 s, 3 fois sur une quarantaine le 27/12 : le suivant répond en 1 à 2 s."""
+    from app.core.vision.sport_vision_service import SportVisionService
+
+    with patch("httpx.AsyncClient.post", new_callable=AsyncMock,
+               side_effect=[httpx.ReadTimeout(""), _response(503), _CAPTURE]) as mock_post:
+        await SportVisionService(gemini_client=_discovered_client()).analyze_screenshot(b"img")
+
+    waits = [call.kwargs["timeout"] for call in mock_post.await_args_list]
+    assert waits == [10.0, 10.0, 25.0]  # deux modèles rapides, puis un meilleur modèle, plus lent
