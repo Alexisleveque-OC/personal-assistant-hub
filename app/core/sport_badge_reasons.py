@@ -14,6 +14,7 @@ _MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "ao
            "décembre"]
 _PUNCTUATION = ".,;:!?…()[]«»\"“”*"
 _LONGEST_KEYWORD = 3  # mots : « danseur de pierre », « parti trop vite »
+_NEGATION_WORDS = 3  # « pas eu de »
 _NEUTRAL_DAY = dt_date(2026, 1, 5)  # lundi ordinaire : ne débloque aucun trophée à lui seul
 
 
@@ -146,12 +147,17 @@ def _mono_hours(badge_id: str) -> str:
 
 def trigger_phrase(badge_id: str, session: SportSession, evaluate: EvaluateBadges) -> Optional[str]:
     """Plus courte suite de mots de la remarque qui débloque le trophée à elle seule, telle qu'elle a été écrite."""
-    words = [w for w in (raw.strip(_PUNCTUATION) for raw in (session.remarques or "").split()) if w]
+    raw = (session.remarques or "").split()
+
+    def unlocks(text: str) -> bool:
+        probe = SportSession(date=_NEUTRAL_DAY, semaine=2, statut=SportSessionStatus.REALISE, remarques=text)
+        return any(b.id == badge_id and b.is_unlocked for b in evaluate([probe]))
+
     for size in range(1, _LONGEST_KEYWORD + 1):
-        for start in range(len(words) - size + 1):
-            phrase = " ".join(words[start:start + size])
-            probe = SportSession(date=_NEUTRAL_DAY, semaine=2, statut=SportSessionStatus.REALISE, remarques=phrase)
-            if any(b.id == badge_id and b.is_unlocked for b in evaluate([probe])):
+        for start in range(len(raw) - size + 1):
+            phrase = " ".join(raw[start:start + size]).strip(_PUNCTUATION)
+            # Relu avec les mots qui précèdent : dans « pas de vent », « vent » seul tromperait.
+            if phrase and unlocks(phrase) and unlocks(" ".join(raw[max(0, start - _NEGATION_WORDS):start + size])):
                 return phrase
     return None
 

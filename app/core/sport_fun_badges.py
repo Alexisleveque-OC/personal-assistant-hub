@@ -16,6 +16,7 @@ from app.connectors.sheets.sport_models import (
     SportSessionStatus,
     SportSessionType,
 )
+from app.core.sport_remarks import mentions
 
 SLOW_PACE_SEC_PER_KM = 450  # 7:30 /km
 ROLLING_WINDOW_DAYS = 91  # « 3 mois glissants »
@@ -24,13 +25,9 @@ LOTR_45_LEAGUES_KM = 217.0
 
 # ---------- Mesures sur l'historique ----------
 
-def _remarks(session: SportSession) -> str:
-    return (session.remarques or "").lower()
-
-
 def _any_keyword(realised: Iterable[SportSession], keywords: Iterable[str]) -> bool:
-    words = list(keywords)
-    return any(any(w in _remarks(s) for w in words) for s in realised)
+    words = tuple(keywords)
+    return any(mentions(s.remarques, words) for s in realised)
 
 
 def _count_type(realised: List[SportSession], session_type: SportSessionType) -> int:
@@ -154,7 +151,7 @@ def _asterix(realised: List[SportSession]) -> List[SportBadge]:
         _condition("pop_asterix_banquet", "Banquet au Village 🐗", "Finir la sortie autour d'un festin de sangliers",
                    "🐗", "bronze", _any_keyword(realised, ["sanglier", "banquet", "festin"])),
         _condition("pop_asterix_idefix", "Idéfix Approuve 🐕", "Un chien a partagé ta séance (ou t'a coursé)",
-                   "🐕", "bronze", _any_keyword(realised, ["chien"])),
+                   "🐕", "bronze", _any_keyword(realised, ["chien", "chienne"])),
         _condition("pop_asterix_ciel", "Le Ciel nous Tombe sur la Tête 🌩️", "Courir sous une météo apocalyptique (9/10)",
                    "🌩️", "argent",
                    any((s.meteo_note or 0) >= 9 for s in realised) or _any_keyword(realised, ["grêle", "grele"])),
@@ -168,7 +165,7 @@ def _warcraft(realised: List[SportSession]) -> List[SportBadge]:
         _condition("pop_wow_leeroy", "Leeroy Jenkins ! 🐔", "Foncer sans réfléchir : RPE 10 ou parti bien trop vite",
                    "🐔", "bronze",
                    any(s.ressenti_rpe == 10 for s in realised)
-                   or _any_keyword(realised, ["parti trop vite", "partie trop vite", "explos"])),
+                   or _any_keyword(realised, ["parti trop vite", "partie trop vite", "explos*"])),
         _counted("pop_wow_whelps", "Many Whelps! 🐉", "50 fractionnés : gérez les dragonnets !",
                  "🐉", "or", _count_type(realised, SportSessionType.FRACTIONNE), 50, "fractionnés"),
         _condition("pop_wow_monture", "Monture Épique 🐎", "Au moins 13 km/h de moyenne sur 5 km ou plus",
@@ -208,7 +205,7 @@ def _cosmere(realised: List[SportSession]) -> List[SportBadge]:
         _counted("pop_roshar_gloryspren", "Sprens de Gloire ✨", "Battre 15 fois son record de plus longue sortie",
                  "✨", "or", _longest_run_records_beaten(realised), 15, "records"),
         _condition("pop_roshar_hoid", "Une Blague pour Hoid 🎭", "Une séance qui t'a fait rire (Hoid approuve)",
-                   "🎭", "bronze", _any_keyword(realised, ["blague", "rigol"])),
+                   "🎭", "bronze", _any_keyword(realised, ["blagu*", "rigol*"])),
         _counted("pop_scadrial_fils_des_brumes", "Fils-des-Brumes 🌫️", "25 séances dans le même mois : tu brûles tous tes métaux !",
                  "🌫️", "or", _max_sessions_in_a_month(realised), 25, "séances"),
         *[

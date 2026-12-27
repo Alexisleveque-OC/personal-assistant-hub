@@ -5,6 +5,7 @@ from datetime import date as dt_date
 from typing import Any, Dict, List, Optional
 
 from app.connectors.sheets.sport_models import BadgeCategory, SportBadge, SportSession
+from app.core.sport_remarks import mentions
 
 
 def evaluate_tier_badges(
@@ -250,10 +251,13 @@ def evaluate_tier_badges(
         )
 
     # --- Météo Difficile Progressive ---
-    warrior_keywords = ["pluie", "averse", "drache", "vent", "tempête", "tempete", "froid", "boue", "orage", "grêle", "grele"]
+    warrior_keywords = [
+        "pluie", "averse", "drache", "vent", "venteux", "venteuse", "venté", "tempête", "tempete", "froid", "froide",
+        "boue", "boueux", "boueuse", "orage", "orageux", "orageuse", "grêle", "grele",
+    ]
     meteo_hard_count = sum(
         1 for s in realised
-        if any(kw in (s.remarques or "").lower() for kw in warrior_keywords)
+        if mentions(s.remarques, warrior_keywords)
     )
 
     meteo_tiers = [
@@ -284,11 +288,10 @@ def evaluate_tier_badges(
         )
 
     # Bouclier Tibial (au moins 5 séances sans douleur tibiale)
-    pain_keywords = ["périost", "periost", "tibia", "douleur", "mal"]
+    pain_keywords = ["périost*", "periost*", "tibia", "tibial", "tibiale", "douleur", "mal"]
     pain_free_count = 0
     for s in realised:
-        rem = (s.remarques or "").lower()
-        if not any(kw in rem for kw in pain_keywords):
+        if not mentions(s.remarques, pain_keywords):
             pain_free_count += 1
         else:
             pain_free_count = 0
