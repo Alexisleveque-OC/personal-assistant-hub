@@ -18,7 +18,7 @@
 - Actions GitHub sur Node 20 (déprécié) : à mettre à jour.
 
 ## À faire
-- [ ] PR #20 « détail d'un trophée » et #21 « capture rapide » : merge, test final. (PR #19 mergée ; notifications confirmées sur le téléphone le 27/12.)
+- [ ] PR « captures Swile rapides » : merge, test final. (PR #20 et #21 mergées et déployées le 27/12.)
 - [ ] Planning : un jour souhaité hors semaine type (« plutôt mercredi ») reste impossible pour le coach, limité à lundi, mardi, jeudi et samedi sauf jour refusé.
 - [ ] Otis fiable, étape 1 (PR #12 mergée le 22/12) : relire `claim_check` dans le journal de prod après une ou deux semaines.
 - [ ] PR #11 « barre de saisie » (mergée le 22/12) : gestes de la PR sur le téléphone.
@@ -27,18 +27,23 @@
 - [ ] PR #8 (expert Claude seulement sur « approfondis », outils sport/recettes de l'expert, courses, carnet de démo) : merge, gestes de la PR ; relancer le workflow « Évaluation démo vidéo ».
 - [ ] Démo CV : après merge, lancer le workflow « Évaluation démo vidéo » (10 passages) et reporter les taux dans `ROADMAP.md` ; si repas ou sport (Gemini) ne sont pas à 10/10, corriger le tour fautif ; répéter les gestes de la PR sur le téléphone avant de filmer.
 - [ ] Trophées : relire avec Alexis les raisons affichées ; un mot entier à double sens reste possible (« mauvaise nuit », « je porte »).
-- [ ] Fiabiliser la compréhension des commandes : (faits le 22/12 : étape 1, actions annoncées à tort ; étape 2, question du rayon et semaine visée par le planning) ; lecture de capture sport : PR #21 ; captures Swile : même attente probable, non mesurée.
+- [ ] Fiabiliser la compréhension des commandes : (faits le 22/12 : étape 1, actions annoncées à tort ; étape 2, question du rayon et semaine visée par le planning) ; lecture de capture sport : PR #21 ; captures Swile : fait le 27/12.
 - [ ] Vérifier que les retours « Journal & feedback » s'enregistrent en prod (aucun lu le 17/12).
 - [ ] Refonte UX/UI mobile (navigation pénible), sans look « premium IA ».
 - [ ] Mettre à jour les actions GitHub (Node 20 déprécié).
 
 ## Historique des sessions
+### 2026-12-27 14:00 — Captures Swile et derniers modèles lents
+- Constat (vrai Gemini, captures fictives) : 49 à 70 s par capture Swile. Journal de prod : l'agent est sain (4 échanges sur 53 au-dessus de 8 s depuis le 1/12) ; en octobre-novembre, un modèle lent restait en tête après un dépannage.
+- Fait : captures Swile lues par un modèle rapide d'abord ; un modèle lent ne peut plus devenir le premier choix de l'application ; `scripts/bench_captures.py` (sport et Swile), suite `mesure-capture-swile`.
+- Décision : seul le planning de la semaine attend encore le meilleur modèle, 8 s au plus (choix d'Alexis du 25/12).
+- À voir : photo du second cerveau, un seul modèle essayé, `gemini-2.5-flash` (retiré) tant qu'aucun modèle n'est résolu ; le contenu de la photo n'est alors pas lu.
 ### 2026-12-27 10:00 — Détail d'un trophée : ce qui l'a débloqué, date, séance
 - Constat : la moitié des trophées à condition se débloquent par un mot des remarques ou un seuil que la description ne dit pas.
 - Fait : `sport_badge_reasons.py` (raison en clair tirée de la vraie règle ; le mot déclencheur est retrouvé en présentant chaque mot de la remarque aux règles) ; historique rejoué séance par séance pour retenir celle qui débloque ; feuille empilée « Trophée » avec « Voir la séance ». Rien n'est stocké en base. SW v70.
 - Décision d'Alexis (27/12) : pas de trophée non mérité. `sport_remarks.py` : mot entier (pluriels et variantes gardés) et non nié (« pas de vent ») ; des trophées déjà gagnés peuvent se reverrouiller, rien n'est supprimé en base.
 - Décisions (agent) : trophées verrouillés ouvrables aussi (progression ; les secrets gardent leur énigme).
-- Capture sport (PR #21, à part) : lue par un modèle rapide d'abord ; mesuré avec le vrai Gemini sur 4 captures fictives : 12 à 101 s avant, 1 à 4,5 s après, lectures toutes exactes. Mesure : `scripts/bench_sport_vision.py`, suite `mesure-capture`.
+- Capture sport (PR #21, à part) : lue par un modèle rapide d'abord ; mesuré avec le vrai Gemini sur 4 captures fictives : 12 à 101 s avant, 1 à 4,5 s après, lectures toutes exactes. Mesure : `scripts/bench_captures.py`, suite `mesure-capture`.
 - Suite : merge des PR #20 et #21, test final d'Alexis (dont une vraie capture).
 ### 2026-12-25 23:00 — Planning de la semaine : jour refusé garanti
 - Constat : le format de réponse du coach n'autorisait que lundi, mardi, jeudi et samedi ; lundi refusé, il ne pouvait proposer aucun autre jour et gardait parfois la course (1 fois sur 5).
