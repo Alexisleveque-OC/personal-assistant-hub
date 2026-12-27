@@ -144,9 +144,11 @@ class SportVisionService:
 
         Lève VisionServiceUnavailableError si la clé est absente ou si tous les modèles échouent.
         """
+        # Modèles rapides d'abord : lecture aussi exacte en 1 à 2 s, les meilleurs étant souvent saturés
+        # (12 à 101 s par capture, mesuré le 27/12 avec scripts/bench_sport_vision.py).
         parsed = await generate_vision_json(
             self.gemini_client, image_bytes, mime_type, self.build_prompt(reference_date), GEMINI_SPORT_VISION_SCHEMA,
-            tag="SportVisionService",
+            tag="SportVisionService", fast_first=True,
         )
         if parsed.get("date"):
             parsed["date"] = parse_screenshot_date(parsed["date"], reference_date=reference_date).isoformat()

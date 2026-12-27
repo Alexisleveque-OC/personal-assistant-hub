@@ -1,5 +1,5 @@
 """Sport en production : meilleurs modèles Gemini d'abord (3.8 → 3.6 → 3.5 Lite), relais au modèle inférieur sur quota,
-sauf le conseil chargé avec la page Sport (modèle rapide).
+sauf le conseil chargé avec la page Sport et la lecture de capture (modèle rapide).
 
 Les autres usages (agent, NLU, rayons) restent sur le modèle à gros quota (3.5 Flash Lite, 500 req/j) : un succès du
 sport ne doit jamais promouvoir 3.8 (20 req/j) en tête des candidats de toute l'application.
@@ -65,19 +65,40 @@ async def test_premium_candidates_resolve_the_models_when_not_yet_discovered():
     resolve.assert_awaited_once()
 
 
-@pytest.mark.asyncio
-async def test_sport_vision_tries_the_best_model_first_without_promoting_it():
+async def _read_capture(answers) -> tuple:
+    """Lecture d'une capture et modèles interrogés, dans l'ordre. `answers` : réponses successives de Gemini."""
     from app.core.vision.sport_vision_service import SportVisionService
 
     client = _discovered_client()
-    ok = _response(200, json.dumps({"date": None, "distance_km": 5.0, "duree_secondes": 1800}))
-    with patch("httpx.AsyncClient.post", new_callable=AsyncMock, return_value=ok) as mock_post:
-        await SportVisionService(gemini_client=client).analyze_screenshot(
-            image_bytes=b"img", reference_date=date(2026, 10, 27)
-        )
+    with patch("httpx.AsyncClient.post", new_callable=AsyncMock, side_effect=answers) as mock_post:
+        read = await SportVisionService(gemini_client=client).analyze_screenshot(b"img", reference_date=date(2026, 12, 27))
+    return read, _tried_models(mock_post), client
 
-    assert _tried_models(mock_post) == ["gemini-3.8-flash"]
+
+_CAPTURE = _response(200, json.dumps({"is_sport_session": True, "date": None, "distance_km": 5.0, "duree_secondes": 1800}))
+
+
+@pytest.mark.asyncio
+async def test_sport_capture_is_read_by_the_fast_model():
+    """12 à 101 s par capture en attendant les meilleurs modèles saturés ; les modèles rapides lisent aussi juste (27/12)."""
+    read, tried, client = await _read_capture([_CAPTURE])
+
+    assert read["distance_km"] == 5.0
+    assert tried == ["gemini-3.5-flash-lite"]
     assert client.get_candidate_models()[0] == "gemini-3.5-flash-lite"
+
+
+@pytest.mark.asyncio
+async def test_sport_capture_falls_back_to_the_other_fast_model_then_to_the_best_ones():
+    _, tried, _ = await _read_capture([_response(503), _response(429), _CAPTURE])
+    assert tried == ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.8-flash"]
+
+
+@pytest.mark.asyncio
+async def test_unreadable_capture_answer_hands_over_to_the_next_model():
+    read, tried, _ = await _read_capture([_response(200, "{coupé"), _CAPTURE])
+    assert read["distance_km"] == 5.0
+    assert tried == ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]
 
 
 @pytest.mark.asyncio
