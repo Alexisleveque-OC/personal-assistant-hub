@@ -1,6 +1,7 @@
 """Service d'intelligence de coaching running et de planification hebdomadaire proactive (Étape 6)."""
 from datetime import date, timedelta
 import asyncio
+import copy
 import json
 import logging
 import re
@@ -20,6 +21,7 @@ from app.connectors.sheets.sport_models import (
     SportWeeklySummary,
     format_pace,
 )
+from app.core.sport_day_limits import DayLimits
 from app.core.llm.gemini_client import (
     GEMINI_API_BASE_URL,
     GeminiClient,
@@ -153,6 +155,15 @@ GEMINI_WEEKLY_PLAN_SCHEMA = {
         "spoken_summary",
     ],
 }
+
+
+def _plan_schema(limits: DayLimits) -> Dict[str, Any]:
+    """Semaine type (lundi, mardi, jeudi, samedi) ; avec des jours refusés, le coach peut utiliser tous les autres."""
+    if limits.is_empty:
+        return GEMINI_WEEKLY_PLAN_SCHEMA
+    schema = copy.deepcopy(GEMINI_WEEKLY_PLAN_SCHEMA)
+    schema["properties"]["seances"]["items"]["properties"]["jour"]["enum"] = limits.open_day_names()
+    return schema
 
 
 EXERCISE_GUIDE: Dict[str, Dict[str, str]] = {
@@ -289,6 +300,7 @@ class SportCoachService:
         query: str = "",
         target_week: Optional[int] = None,
         target_year: Optional[int] = None,
+        limits: DayLimits = DayLimits(),
     ) -> SportWeeklyPlanProposal:
         """Génère un plan d'entraînement hebdomadaire sur-mesure via Gemini Flash en analysant l'historique."""
         # 1. RÈGLE SUBLIME D'ALEXIS : Pas de mode hors-ligne. Erreur explicite obligatoire.
@@ -406,8 +418,11 @@ class SportCoachService:
             f"5. ANALYSE MULTICRITÈRE : Intègre explicitement dans ton diagnostic `analyse_historique` l'évolution du volume, de la vitesse et de la charge RPE."
         )
 
+        if not limits.is_empty:
+            user_prompt += f"\n6. {limits.instruction()}"
+
         # 5. Appel Gemini avec sortie structurée
-        plan = await self._call_gemini_coach(SPORT_COACH_SYSTEM_PROMPT, user_prompt)
+        plan = await self._call_gemini_coach(SPORT_COACH_SYSTEM_PROMPT, user_prompt, _plan_schema(limits))
 
         # 6. Complétion des dates calendaires et garantie de cohérence des allures/vitesses cibles
         try:
@@ -442,7 +457,9 @@ class SportCoachService:
 
         return plan
 
-    async def _call_gemini_coach(self, system_prompt: str, user_prompt: str) -> SportWeeklyPlanProposal:
+    async def _call_gemini_coach(
+        self, system_prompt: str, user_prompt: str, schema: Dict[str, Any] = GEMINI_WEEKLY_PLAN_SCHEMA,
+    ) -> SportWeeklyPlanProposal:
         """Plan du meilleur modèle s'il arrive à temps, sinon celui d'un modèle rapide (Lite) interrogé en parallèle.
 
         Les meilleurs modèles sont souvent saturés (mesuré le 24/12 : aucune réponse en 60 s, contre 2 à 3 s pour Lite) :
@@ -453,10 +470,10 @@ class SportCoachService:
         fast = [m for m in candidates if "lite" in m.lower()]
         best = [m for m in candidates if m not in fast]
         if not best or not fast:
-            return await self._first_plan(candidates, prompt)
+            return await self._first_plan(candidates, prompt, schema)
 
-        best_plan = asyncio.create_task(self._first_plan(best, prompt))
-        fast_plan = asyncio.create_task(self._first_plan(fast, prompt))
+        best_plan = asyncio.create_task(self._first_plan(best, prompt, schema))
+        fast_plan = asyncio.create_task(self._first_plan(fast, prompt, schema))
         try:
             await asyncio.wait({best_plan}, timeout=BEST_MODEL_WAIT_SECONDS)
             if best_plan.done() and best_plan.exception() is None:
@@ -474,7 +491,7 @@ class SportCoachService:
                 task.cancel()
             await asyncio.gather(*tasks, return_exceptions=True)
 
-    async def _first_plan(self, candidates: List[str], prompt: str) -> SportWeeklyPlanProposal:
+    async def _first_plan(self, candidates: List[str], prompt: str, schema: Dict[str, Any]) -> SportWeeklyPlanProposal:
         """Premier plan valide, modèles essayés dans l'ordre (sortie JSON structurée)."""
         failures: List[str] = []
         payload = {
@@ -484,7 +501,7 @@ class SportCoachService:
             "generationConfig": {
                 "temperature": 0.2,
                 "response_mime_type": "application/json",
-                "response_schema": GEMINI_WEEKLY_PLAN_SCHEMA,
+                "response_schema": schema,
             },
         }
 

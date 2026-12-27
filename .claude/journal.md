@@ -18,8 +18,8 @@
 - Actions GitHub sur Node 20 (déprécié) : à mettre à jour.
 
 ## À faire
-- [ ] PR #17 « déploiements en file » puis PR « notifications de trophées » : merge, test final. (PR #14, #15 et #16 mergées le 25/12, en prod.)
-- [ ] Planning de la semaine : un jour refusé (« je ne peux pas courir lundi ») n'est pas toujours respecté (1 échec sur 5 le 25/12, vrai Gemini) ; à garantir par l'application.
+- [ ] PR « jour refusé dans le planning » : merge, test final. (PR #17 et #18 mergées le 25/12, en prod ; notifications à confirmer sur le téléphone.)
+- [ ] Planning : un jour souhaité hors semaine type (« plutôt mercredi ») reste impossible pour le coach, limité à lundi, mardi, jeudi et samedi sauf jour refusé.
 - [ ] Otis fiable, étape 1 (PR #12 mergée le 22/12) : relire `claim_check` dans le journal de prod après une ou deux semaines.
 - [ ] PR #11 « barre de saisie » (mergée le 22/12) : gestes de la PR sur le téléphone.
 - [ ] PR « créer une recette » (formulaire + voix + quantités) : merge, gestes de la PR sur le téléphone ; vérifier que l'onglet `Recettes_Quantites` créé ne gêne pas les formules du classeur.
@@ -33,6 +33,11 @@
 - [ ] Mettre à jour les actions GitHub (Node 20 déprécié).
 
 ## Historique des sessions
+### 2026-12-25 23:00 — Planning de la semaine : jour refusé garanti
+- Constat : le format de réponse du coach n'autorisait que lundi, mardi, jeudi et samedi ; lundi refusé, il ne pouvait proposer aucun autre jour et gardait parfois la course (1 fois sur 5).
+- Fait : `sport_day_limits.py` (jours sans course / sans aucune séance) transmis par Gemini en champs dédiés ; le coach peut alors utiliser tous les autres jours ; l'application déplace toute séance restée sur un jour refusé. Vrai Gemini : 60/60 (12 scénarios × 5, dont le nouveau `semaine-indispo`).
+- Décisions (agent) : « je ne peux pas courir » laisse le renforcement possible ce jour-là ; déplacement au jour libre le plus proche, en évitant fractionné et sortie longue deux jours de suite ; semaine type inchangée sans jour refusé.
+- Suite : test final d'Alexis.
 ### 2026-12-25 22:00 — Notifications push des trophées ; déploiements en file
 - Constat : #15 et #16 mergées à 18 s d'écart, déploiements en parallèle ; le plus ancien a fini en dernier et a écrasé la nouvelle version. Déploiement de `main` relancé, prod vérifiée (cache v68).
 - Fait : PR #17, `concurrency` sur tout `deploy.yml`. Notifications (standard Web Push) : interrupteur dans Réglages, notification d'essai à l'activation, envoi à chaque trophée débloqué (formulaire, modification, capture, voix) ; toucher ouvre l'écran Trophées.
