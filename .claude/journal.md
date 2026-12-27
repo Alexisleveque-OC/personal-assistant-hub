@@ -18,7 +18,7 @@
 - Actions GitHub sur Node 20 (déprécié) : à mettre à jour.
 
 ## À faire
-- [ ] PR « jour refusé dans le planning » : merge, test final. (PR #17 et #18 mergées le 25/12, en prod ; notifications à confirmer sur le téléphone.)
+- [ ] PR « détail d'un trophée » : merge, test final. (PR #19 mergée ; notifications confirmées sur le téléphone le 27/12.)
 - [ ] Planning : un jour souhaité hors semaine type (« plutôt mercredi ») reste impossible pour le coach, limité à lundi, mardi, jeudi et samedi sauf jour refusé.
 - [ ] Otis fiable, étape 1 (PR #12 mergée le 22/12) : relire `claim_check` dans le journal de prod après une ou deux semaines.
 - [ ] PR #11 « barre de saisie » (mergée le 22/12) : gestes de la PR sur le téléphone.
@@ -26,13 +26,18 @@
 - [ ] Cloud Run : vérifier que le tag `pr-2` (révision 00088) est supprimé (son adresse démarrerait une seconde instance sur la même base Litestream). Proposé à Alexis, pas fait : étape `update-traffic --to-latest` dans `deploy.yml`.
 - [ ] PR #8 (expert Claude seulement sur « approfondis », outils sport/recettes de l'expert, courses, carnet de démo) : merge, gestes de la PR ; relancer le workflow « Évaluation démo vidéo ».
 - [ ] Démo CV : après merge, lancer le workflow « Évaluation démo vidéo » (10 passages) et reporter les taux dans `ROADMAP.md` ; si repas ou sport (Gemini) ne sont pas à 10/10, corriger le tour fautif ; répéter les gestes de la PR sur le téléphone avant de filmer.
-- [ ] Rendre le système de trophées plus clair.
+- [ ] Trophées : plusieurs règles cherchent un morceau de mot dans les remarques (« vent » dans « souvent », « seul » dans « seulement ») ; les limiter au mot entier peut retirer des trophées déjà gagnés : à décider par Alexis.
 - [ ] Fiabiliser la compréhension des commandes : (faits le 22/12 : étape 1, actions annoncées à tort ; étape 2, question du rayon et semaine visée par le planning) ; lecture de capture sport : attend les modèles saturés tour à tour, comme le planning avant le 24/12.
 - [ ] Vérifier que les retours « Journal & feedback » s'enregistrent en prod (aucun lu le 17/12).
 - [ ] Refonte UX/UI mobile (navigation pénible), sans look « premium IA ».
 - [ ] Mettre à jour les actions GitHub (Node 20 déprécié).
 
 ## Historique des sessions
+### 2026-12-27 10:00 — Détail d'un trophée : ce qui l'a débloqué, date, séance
+- Constat : la moitié des trophées à condition se débloquent par un mot des remarques ou un seuil que la description ne dit pas.
+- Fait : `sport_badge_reasons.py` (raison en clair tirée de la vraie règle ; le mot déclencheur est retrouvé en présentant chaque mot de la remarque aux règles) ; historique rejoué séance par séance pour retenir celle qui débloque ; feuille empilée « Trophée » avec « Voir la séance ». Rien n'est stocké en base. SW v70.
+- Décisions (agent) : trophées verrouillés ouvrables aussi (progression ; les secrets gardent leur énigme).
+- Suite : lecture de capture sport plus rapide (demande du 27/12), puis test final d'Alexis.
 ### 2026-12-25 23:00 — Planning de la semaine : jour refusé garanti
 - Constat : le format de réponse du coach n'autorisait que lundi, mardi, jeudi et samedi ; lundi refusé, il ne pouvait proposer aucun autre jour et gardait parfois la course (1 fois sur 5).
 - Fait : `sport_day_limits.py` (jours sans course / sans aucune séance) transmis par Gemini en champs dédiés ; le coach peut alors utiliser tous les autres jours ; l'application déplace toute séance restée sur un jour refusé. Vrai Gemini : 60/60 (12 scénarios × 5, dont le nouveau `semaine-indispo`).
