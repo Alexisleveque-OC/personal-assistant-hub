@@ -1,10 +1,10 @@
 """Badges pop-culture du catalogue d'origine : Astérix (Otis), Seigneur des Anneaux, Archives de Roshar.
 Fonction pure, sans état. Les trophées pop-culture du 16/11 sont dans sport_fun_badges.py.
 """
-import re
 from typing import List
 
 from app.connectors.sheets.sport_models import BadgeCategory, SportBadge, SportSession
+from app.core.sport_remarks import mentions
 
 
 def evaluate_pop_badges(realised: List[SportSession], total_dist: float, total_seances: int) -> List[SportBadge]:
@@ -13,7 +13,7 @@ def evaluate_pop_badges(realised: List[SportSession], total_dist: float, total_s
     # --- BADGES POP-CULTURE (Astérix Otis, Seigneur des Anneaux, Roshar) ---
     # 1. Astérix & Obélix : Mission Cléopâtre (Otis)
     # Situation
-    otis_sit_unlocked = any("situation" in (s.remarques or "").lower() or "rencontre" in (s.remarques or "").lower() for s in realised)
+    otis_sit_unlocked = any(mentions(s.remarques, ["situation", "rencontre", "rencontrer"]) for s in realised)
     badges.append(
         SportBadge(
             id="pop_otis_situation",
@@ -28,7 +28,7 @@ def evaluate_pop_badges(realised: List[SportSession], total_dist: float, total_s
 
     # Pierres & Construction
     otis_pierres_unlocked = any(
-        any(w in (s.remarques or "").lower() for w in ["pierre", "construction", "dalle", "chantier"])
+        mentions(s.remarques, ["pierre", "construction", "dalle", "chantier"], negated_too=True)  # réplique : « pas de pierres, pas de construction »
         for s in realised
     )
     badges.append(
@@ -45,7 +45,7 @@ def evaluate_pop_badges(realised: List[SportSession], total_dist: float, total_s
 
     # Lion mort
     otis_lion_unlocked = any(
-        any(w in (s.remarques or "").lower() for w in ["lion", "désert", "desert", "chaleur écrasante"])
+        mentions(s.remarques, ["lion", "désert", "desert", "désertique", "desertique", "chaleur écrasante"])
         for s in realised
     )
     badges.append(
@@ -76,7 +76,7 @@ def evaluate_pop_badges(realised: List[SportSession], total_dist: float, total_s
 
     # Deuxième porte à gauche
     otis_porte_unlocked = any(
-        (s.allure_secondes and s.allure_secondes < 300) or ("porte" in (s.remarques or "").lower())
+        (s.allure_secondes and s.allure_secondes < 300) or mentions(s.remarques, ["porte"])
         for s in realised
     )
     badges.append(
@@ -93,7 +93,7 @@ def evaluate_pop_badges(realised: List[SportSession], total_dist: float, total_s
 
     # Itinéris ne capte plus
     otis_itineris_unlocked = any(
-        any(w in (s.remarques or "").lower() for w in ["calme", "déconnexion", "sans musique", "nature", "forêt"])
+        mentions(s.remarques, ["calme", "calmement", "déconnexion", "sans musique", "nature", "forêt"])
         for s in realised
     )
     badges.append(
@@ -130,7 +130,7 @@ def evaluate_pop_badges(realised: List[SportSession], total_dist: float, total_s
 
     # Deuxième petit-déjeuner
     lotr_dej_unlocked = any(
-        any(w in (s.remarques or "").lower() for w in ["petit-déjeuner", "petit dejeuner", "faim", "croissant"])
+        mentions(s.remarques, ["petit-déjeuner", "petit dejeuner", "faim", "croissant"])
         for s in realised
     )
     badges.append(
@@ -166,7 +166,7 @@ def evaluate_pop_badges(realised: List[SportSession], total_dist: float, total_s
 
     # Vous ne passerez pas ! (D+ > 200m d'un coup ou remarque)
     passerez_unlocked = any(
-        (s.denivele_d_plus and s.denivele_d_plus >= 200) or ("passerez pas" in (s.remarques or "").lower())
+        (s.denivele_d_plus and s.denivele_d_plus >= 200) or mentions(s.remarques, ["passerez pas"])
         for s in realised
     )
     badges.append(
@@ -183,7 +183,7 @@ def evaluate_pop_badges(realised: List[SportSession], total_dist: float, total_s
 
     # L'Anneau Unique (boucle parfaite)
     anneau_unlocked = any(
-        any(w in (s.remarques or "").lower() for w in ["boucle", "anneau", "tour du lac", "circuit"])
+        mentions(s.remarques, ["boucle", "anneau", "tour du lac", "circuit"])
         for s in realised
     )
     badges.append(
@@ -200,7 +200,7 @@ def evaluate_pop_badges(realised: List[SportSession], total_dist: float, total_s
 
     # Pas un orque en vue
     orque_unlocked = any(
-        any(w in (s.remarques or "").lower() for w in ["brouillard", "brume", "seul", "nappe"])
+        mentions(s.remarques, ["brouillard", "brume", "brumeux", "brumeuse", "seul", "nappe"])
         for s in realised
     )
     badges.append(
@@ -218,7 +218,7 @@ def evaluate_pop_badges(realised: List[SportSession], total_dist: float, total_s
     # 3. Brandon Sanderson - Les Archives de Roshar
     # Pont Quatre (Bridge Four - RPE 9 ou 10)
     pont4_unlocked = any(
-        (s.ressenti_rpe and s.ressenti_rpe >= 9) or ("pont quatre" in (s.remarques or "").lower() or "bridge four" in (s.remarques or "").lower())
+        (s.ressenti_rpe and s.ressenti_rpe >= 9) or mentions(s.remarques, ["pont quatre", "bridge four"])
         for s in realised
     )
     badges.append(
@@ -235,7 +235,7 @@ def evaluate_pop_badges(realised: List[SportSession], total_dist: float, total_s
 
     # Haute-Tempête (courir sous la pluie / tempête / déluge)
     tempete_unlocked = any(
-        any(w in (s.remarques or "").lower() for w in ["haute-tempête", "haute-tempete", "déluge", "deluge", "tempête", "orage"])
+        mentions(s.remarques, ["haute-tempête", "haute-tempete", "déluge", "deluge", "tempête", "orage", "orageux", "orageuse"])
         for s in realised
     )
     badges.append(
@@ -252,7 +252,7 @@ def evaluate_pop_badges(realised: List[SportSession], total_dist: float, total_s
 
     # Marcheur du Vent (Windrunner - vitesse ou rafales)
     wind_unlocked = any(
-        (s.vitesse_kmh and s.vitesse_kmh >= 12.0) or any(w in (s.remarques or "").lower() for w in ["marcheur du vent", "rafales", "voler", "vent de dos"])
+        (s.vitesse_kmh and s.vitesse_kmh >= 12.0) or mentions(s.remarques, ["marcheur du vent", "rafales", "voler", "vent de dos"])
         for s in realised
     )
     badges.append(
@@ -269,7 +269,7 @@ def evaluate_pop_badges(realised: List[SportSession], total_dist: float, total_s
 
     # Danseur de Pierre (Stoneward - sentier / cailloux / D+)
     stone_unlocked = any(
-        any(w in (s.remarques or "").lower() for w in ["danseur de pierre", "cailloux", "rocher", "roc", "sentier"])
+        mentions(s.remarques, ["danseur de pierre", "cailloux", "rocher", "roc", "rocheux", "rocheuse", "rocaille", "rocailleux", "sentier"])
         for s in realised
     )
     badges.append(
@@ -285,7 +285,7 @@ def evaluate_pop_badges(realised: List[SportSession], total_dist: float, total_s
     )
 
     # Les Idéaux des Radiants (séances consécutives ou persévérance)
-    ideaux_unlocked = total_seances >= 15 or any("idéaux" in (s.remarques or "").lower() or "serment" in (s.remarques or "").lower() for s in realised)
+    ideaux_unlocked = total_seances >= 15 or any(mentions(s.remarques, ["idéaux", "serment"]) for s in realised)
     badges.append(
         SportBadge(
             id="pop_roshar_ideaux_radieux",
@@ -300,7 +300,7 @@ def evaluate_pop_badges(realised: List[SportSession], total_dist: float, total_s
 
     # Infusion de Fulgurance (allure record ou énergie)
     fulgurance_unlocked = any(
-        (s.allure_secondes and s.allure_secondes <= 315) or ("fulgurance" in (s.remarques or "").lower())
+        (s.allure_secondes and s.allure_secondes <= 315) or mentions(s.remarques, ["fulgurance"])
         for s in realised
     )
     badges.append(
@@ -317,8 +317,7 @@ def evaluate_pop_badges(realised: List[SportSession], total_dist: float, total_s
 
     # Le Spren de la Douleur
     spren_unlocked = any(
-        any(w in (s.remarques or "").lower() for w in ["spren", "mental", "tenu bon"])
-        or re.search(r"\bdur\b", (s.remarques or "").lower())  # mot entier : « durée », « durant » ne comptent pas
+        mentions(s.remarques, ["spren", "mental", "mentalement", "tenu bon", "dur"])
         for s in realised
     )
     badges.append(

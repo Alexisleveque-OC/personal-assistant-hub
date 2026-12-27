@@ -1,6 +1,6 @@
 """Service de gamification, détection de records personnels (PRs), badges et anecdotes sportives (Otis)."""
 from datetime import date as dt_date
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 
 from app.connectors.sheets.sport_models import (
     BadgeCategory,
@@ -14,6 +14,7 @@ from app.connectors.sheets.sport_models import (
     SportSessionType,
     format_pace,
 )
+from app.core.sport_badge_reasons import explain_unlock
 from app.core.sport_equivalences import daily_equivalences
 from app.core.sport_fun_badges import evaluate_fun_badges
 from app.core.sport_pop_badges import evaluate_pop_badges
@@ -57,7 +58,7 @@ class SportGamificationService:
             total_renfo=total_renfo,
         )
 
-        self._stamp_unlock_dates(realised, badges)
+        self._stamp_unlocks(realised, badges)
         unlocked_count = sum(1 for b in badges if b.is_unlocked)
         total_badges = len(badges)
 
@@ -125,10 +126,10 @@ class SportGamificationService:
             total_renfo=sum(1 for s in realised if s.type_seance == SportSessionType.RENFORCEMENT),
         )
 
-    def _stamp_unlock_dates(self, realised: List[SportSession], badges: List[SportBadge]) -> None:
-        """Date de déblocage = jour de la séance qui a fait basculer le badge (rien n'est stocké).
+    def _stamp_unlocks(self, realised: List[SportSession], badges: List[SportBadge]) -> None:
+        """Date, séance et raison de déblocage : celles de la séance qui a fait basculer le badge (rien n'est stocké).
 
-        Les badges ne dépendent que des séances réalisées : on rejoue l'historique jour par jour.
+        Les badges ne dépendent que des séances réalisées : on rejoue l'historique séance par séance.
         Un badge qui se reverrouille (séance modifiée) puis se redébloque prend la date du dernier basculement.
         """
         unlocked_ids = {b.id for b in badges if b.is_unlocked}
@@ -138,23 +139,27 @@ class SportGamificationService:
         # Cache à une entrée : la clé est le contenu des séances, toute modification l'invalide.
         cache_key = tuple(s.model_dump_json() for s in ordered)
         if self._unlock_cache is None or self._unlock_cache[0] != cache_key:
-            self._unlock_cache = (cache_key, self._replay_unlock_dates(ordered, unlocked_ids))
-        since = self._unlock_cache[1]
+            self._unlock_cache = (cache_key, self._replay_unlocks(ordered, unlocked_ids))
+        unlocks = self._unlock_cache[1]
         for badge in badges:
-            if badge.id in since:
-                badge.unlocked_at = since[badge.id].isoformat()
+            if badge.id in unlocks:
+                session, badge.unlock_reason = unlocks[badge.id]
+                badge.unlocked_at = session.date.isoformat()
+                badge.unlocked_session_id = session.id
 
-    def _replay_unlock_dates(self, ordered: List[SportSession], unlocked_ids: set) -> Dict[str, dt_date]:
-        since: Dict[str, dt_date] = {}
-        for day in sorted({s.date for s in ordered}):
-            prefix = [s for s in ordered if s.date <= day]
-            unlocked_now = {b.id for b in self._badges_for(prefix) if b.is_unlocked}
+    def _replay_unlocks(self, ordered: List[SportSession], unlocked_ids: set) -> Dict[str, Tuple[SportSession, str]]:
+        flips: Dict[str, Tuple[SportBadge, int]] = {}
+        for index in range(len(ordered)):
+            unlocked_now = {b.id: b for b in self._badges_for(ordered[: index + 1]) if b.is_unlocked}
             for badge_id in unlocked_ids:
                 if badge_id in unlocked_now:
-                    since.setdefault(badge_id, day)
+                    flips.setdefault(badge_id, (unlocked_now[badge_id], index))
                 else:
-                    since.pop(badge_id, None)
-        return since
+                    flips.pop(badge_id, None)
+        return {
+            badge_id: (ordered[index], explain_unlock(badge, ordered[index], ordered[: index + 1], self._badges_for))
+            for badge_id, (badge, index) in flips.items()
+        }
 
     def _compute_personal_records(self, realised: List[SportSession]) -> List[PersonalRecord]:
         """Extrait les records personnels remarquables."""

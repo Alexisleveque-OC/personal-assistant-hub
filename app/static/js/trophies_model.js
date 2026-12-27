@@ -102,6 +102,32 @@ export function latestTrophies(badges, todayIso) {
     }));
 }
 
+const WEEKDAYS = ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"];
+const MONTHS = [
+  "janvier", "février", "mars", "avril", "mai", "juin",
+  "juillet", "août", "septembre", "octobre", "novembre", "décembre",
+];
+
+// « Dimanche 20 décembre 2026 »
+function fullDate(iso) {
+  const day = parseIso(iso);
+  return `${WEEKDAYS[day.getUTCDay()]} ${day.getUTCDate()} ${MONTHS[day.getUTCMonth()]} ${day.getUTCFullYear()}`;
+}
+
+// Détail d'un trophée touché : date exacte, raison et séance du déblocage ; progression s'il est verrouillé.
+export function trophyDetail(badge) {
+  const card = trophyCard(badge, badge.unlocked_at || "");
+  const { unlocked } = card;
+  return {
+    id: badge.id, emoji: badge.icon, name: badge.title, desc: badge.description, tier: card.tier, tierLabel: card.tierLabel, unlocked,
+    date: unlocked && badge.unlocked_at ? fullDate(badge.unlocked_at) : null,
+    reason: unlocked ? badge.unlock_reason || null : null,
+    session: unlocked && badge.unlocked_session_id != null ? { id: badge.unlocked_session_id, date: badge.unlocked_at } : null,
+    progressPct: card.progressPct,
+    progressLabel: card.progressLabel,
+  };
+}
+
 export function trophyOverview(data) {
   const unlocked = data.unlocked_count || 0;
   const total = data.total_badges || 0;

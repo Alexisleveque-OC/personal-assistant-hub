@@ -3,6 +3,7 @@
 from typing import List
 
 from app.connectors.sheets.sport_models import BadgeCategory, SportBadge, SportSession
+from app.core.sport_remarks import mentions
 
 
 def evaluate_secret_badges(realised: List[SportSession], total_dist: float) -> List[SportBadge]:
@@ -10,9 +11,9 @@ def evaluate_secret_badges(realised: List[SportSession], total_dist: float) -> L
 
     # --- Badges Secrets & Easter Eggs (Demandés par Alexis !) ---
     # 1. Le Déneigéré ❄️ (mot clé neige, blizzard, flocons)
-    snow_keywords = ["neige", "neigeait", "blizzard", "flocons"]
+    snow_keywords = ["neige", "neigeait", "neigeux", "blizzard", "flocons"]
     deneigere_unlocked = any(
-        any(kw in (s.remarques or "").lower() for kw in snow_keywords)
+        mentions(s.remarques, snow_keywords)
         for s in realised
     )
     badges.append(
@@ -76,7 +77,7 @@ def evaluate_secret_badges(realised: List[SportSession], total_dist: float) -> L
     # 4. Coureur Nocturne 🔦 (remarque frontale / nuit)
     night_keywords = ["frontale", "nuit", "obscurité", "nocturne"]
     night_unlocked = any(
-        any(kw in (s.remarques or "").lower() for kw in night_keywords)
+        mentions(s.remarques, night_keywords)
         for s in realised
     )
     badges.append(

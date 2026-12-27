@@ -507,6 +507,8 @@ class SportBadge(BaseModel):
     is_unlocked: bool = False
     is_secret: bool = False
     unlocked_at: Optional[str] = Field(default=None, description="Date ISO de la séance qui a débloqué le badge")
+    unlocked_session_id: Optional[int] = Field(default=None, description="Séance qui a débloqué le badge")
+    unlock_reason: Optional[str] = Field(default=None, description="Ce qui l'a débloqué, en clair")
     current_value: float = 0.0
     target_value: Optional[float] = None
     unit: Optional[str] = None
