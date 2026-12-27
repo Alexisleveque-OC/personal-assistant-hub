@@ -1,6 +1,6 @@
 """Appel Gemini Vision commun aux imports par capture : image + consigne → JSON conforme au schéma.
 
-Meilleurs modèles d'abord (relais au suivant sur quota ou panne), clé en en-tête `x-goog-api-key` (jamais dans l'URL).
+Meilleurs modèles d'abord, ou rapides d'abord avec `fast_first` (relais au suivant sur quota ou panne), clé en en-tête `x-goog-api-key` (jamais dans l'URL).
 """
 import base64
 import json
@@ -29,18 +29,21 @@ class VisionServiceUnavailableError(RuntimeError):
     """Gemini Vision est inaccessible (clé absente, quota, modèles indisponibles)."""
 
 
-async def _models(client: GeminiClient) -> List[str]:
+async def _models(client: GeminiClient, fast_first: bool) -> List[str]:
     candidates = await client.premium_candidate_models() if hasattr(client, "premium_candidate_models") else []
     ordered: List[str] = []
     for model in [*candidates, *FALLBACK_VISION_MODELS]:
         clean = model.replace("models/", "").strip()
         if clean and clean not in ordered and not any(old in clean for old in _DEPRECATED):
             ordered.append(clean)
+    if fast_first:
+        ordered.sort(key=lambda model: "lite" not in model.lower())  # tri stable : du meilleur au moins bon dans chaque groupe
     return ordered
 
 
 async def generate_vision_json(
     client: GeminiClient, image_bytes: bytes, mime_type: str, prompt: str, schema: Dict[str, Any], tag: str,
+    fast_first: bool = False,
 ) -> Dict[str, Any]:
     """Réponse JSON du premier modèle qui répond ; VisionServiceUnavailableError (modèles et codes cités) sinon."""
     if not client or not client.api_key:
@@ -56,7 +59,7 @@ async def generate_vision_json(
     }
     failures: List[str] = []
     async with httpx.AsyncClient(timeout=25.0) as http_client:
-        for model_name in await _models(client):
+        for model_name in await _models(client, fast_first):
             url = f"{GEMINI_API_BASE_URL}/models/{model_name}:generateContent"
             try:
                 resp = await http_client.post(url, headers={"x-goog-api-key": client.api_key}, json=payload)
@@ -69,7 +72,12 @@ async def generate_vision_json(
                 if not cands:
                     failures.append(f"{model_name} (réponse sans candidat)")
                     continue
-                return json.loads(cands[0].get("content", {}).get("parts", [{}])[0].get("text", ""))
+                try:
+                    return json.loads(cands[0].get("content", {}).get("parts", [{}])[0].get("text", ""))
+                except ValueError as exc:
+                    logger.warning(f"[{tag}] Réponse illisible de {model_name} : {exc}")
+                    failures.append(f"{model_name} (réponse illisible)")
+                    continue
             if resp.status_code in (429, 503) and hasattr(client, "mark_model_temporarily_unavailable"):
                 client.mark_model_temporarily_unavailable(model_name, 30.0)
             logger.warning(f"[{tag}] Modèle {model_name} erreur ({resp.status_code}): {resp.text[:150]}")

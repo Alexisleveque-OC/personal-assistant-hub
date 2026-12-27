@@ -1,7 +1,8 @@
 """Mesure le temps et l'exactitude de lecture d'une capture de séance, modèle par modèle, puis par l'application.
 
-Captures fictives de `tests/fixtures/sport_captures` : aucune donnée réelle. Chaque ligne consomme une requête Gemini ; les
-modèles récents n'en ont qu'une vingtaine par jour, partagées avec la prod : rester à 1 ou 2 passages.
+Captures fictives de `tests/fixtures/sport_captures` : aucune donnée réelle. Chaque ligne consomme une requête Gemini.
+Modèles rapides seulement par défaut : les autres n'ont qu'une vingtaine de requêtes par jour, partagées avec la prod
+(`--all-models`, à un seul passage).
 
 Usage : .venv/bin/python scripts/bench_sport_vision.py --runs 1
 """
@@ -46,12 +47,13 @@ async def _read(name: str, service: Any, label: str) -> str:
     return line
 
 
-async def bench(runs: int) -> List[str]:
+async def bench(runs: int, all_models: bool) -> List[str]:
     from app.core.llm.gemini_client import GeminiClient
     from app.core.vision import gemini_vision
     from app.core.vision.sport_vision_service import SportVisionService
 
-    models = await GeminiClient().premium_candidate_models()
+    client = GeminiClient()
+    models = await (client.premium_candidate_models() if all_models else client.fast_candidate_models())
 
     async def measure(model: str) -> List[str]:
         client = GeminiClient()
@@ -70,13 +72,14 @@ async def bench(runs: int) -> List[str]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--runs", type=int, default=1)
+    parser.add_argument("--all-models", action="store_true", help="mesurer aussi les meilleurs modèles (quota réduit)")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as work_dir:
         isolate_environment(work_dir)
         if not os.environ.get("GEMINI_API_KEY"):
             print("GEMINI_API_KEY absente : mesure impossible.")
             return 2
-        lines = asyncio.run(bench(args.runs))
+        lines = asyncio.run(bench(args.runs, args.all_models))
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:
         Path(summary).write_text("```\n" + "\n".join(lines) + "\n```\n", encoding="utf-8")
