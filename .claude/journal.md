@@ -26,7 +26,7 @@
 - [ ] Cloud Run : vérifier que le tag `pr-2` (révision 00088) est supprimé (son adresse démarrerait une seconde instance sur la même base Litestream). Proposé à Alexis, pas fait : étape `update-traffic --to-latest` dans `deploy.yml`.
 - [ ] PR #8 (expert Claude seulement sur « approfondis », outils sport/recettes de l'expert, courses, carnet de démo) : merge, gestes de la PR ; relancer le workflow « Évaluation démo vidéo ».
 - [ ] Démo CV : après merge, lancer le workflow « Évaluation démo vidéo » (10 passages) et reporter les taux dans `ROADMAP.md` ; si repas ou sport (Gemini) ne sont pas à 10/10, corriger le tour fautif ; répéter les gestes de la PR sur le téléphone avant de filmer.
-- [ ] Trophées : plusieurs règles cherchent un morceau de mot dans les remarques (« vent » dans « souvent », « seul » dans « seulement ») ; les limiter au mot entier peut retirer des trophées déjà gagnés : à décider par Alexis.
+- [ ] Trophées : relire avec Alexis les raisons affichées ; un mot entier à double sens reste possible (« mauvaise nuit », « je porte »).
 - [ ] Fiabiliser la compréhension des commandes : (faits le 22/12 : étape 1, actions annoncées à tort ; étape 2, question du rayon et semaine visée par le planning) ; lecture de capture sport : PR #21 ; captures Swile : même attente probable, non mesurée.
 - [ ] Vérifier que les retours « Journal & feedback » s'enregistrent en prod (aucun lu le 17/12).
 - [ ] Refonte UX/UI mobile (navigation pénible), sans look « premium IA ».
@@ -36,6 +36,7 @@
 ### 2026-12-27 10:00 — Détail d'un trophée : ce qui l'a débloqué, date, séance
 - Constat : la moitié des trophées à condition se débloquent par un mot des remarques ou un seuil que la description ne dit pas.
 - Fait : `sport_badge_reasons.py` (raison en clair tirée de la vraie règle ; le mot déclencheur est retrouvé en présentant chaque mot de la remarque aux règles) ; historique rejoué séance par séance pour retenir celle qui débloque ; feuille empilée « Trophée » avec « Voir la séance ». Rien n'est stocké en base. SW v70.
+- Décision d'Alexis (27/12) : pas de trophée non mérité. `sport_remarks.py` : mot entier (pluriels et variantes gardés) et non nié (« pas de vent ») ; des trophées déjà gagnés peuvent se reverrouiller, rien n'est supprimé en base.
 - Décisions (agent) : trophées verrouillés ouvrables aussi (progression ; les secrets gardent leur énigme).
 - Capture sport (PR #21, à part) : lue par un modèle rapide d'abord ; mesuré avec le vrai Gemini sur 4 captures fictives : 12 à 101 s avant, 1 à 4,5 s après, lectures toutes exactes. Mesure : `scripts/bench_sport_vision.py`, suite `mesure-capture`.
 - Suite : merge des PR #20 et #21, test final d'Alexis (dont une vraie capture).
