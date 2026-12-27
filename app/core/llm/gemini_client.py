@@ -226,7 +226,12 @@ class GeminiClient:
         self._resolved_model = model
 
     def set_active_working_model(self, model_name: str) -> None:
-        """Promeut le modèle validé en tête des candidats pour les requêtes futures."""
+        """Promeut le modèle validé en tête des candidats pour les requêtes futures.
+
+        Un modèle lent qui a dépanné une fois ne prend jamais la place des modèles rapides (Lite).
+        """
+        if "lite" not in model_name.lower() and any("lite" in m.lower() for m in self._candidate_models):
+            return
         self._resolved_model = model_name
         if model_name in self._candidate_models:
             self._candidate_models.remove(model_name)

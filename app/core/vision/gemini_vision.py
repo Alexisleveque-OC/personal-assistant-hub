@@ -22,6 +22,8 @@ FALLBACK_VISION_MODELS = (
     "gemini-3.5-flash-lite",
     "gemini-3.1-flash-lite",
 )
+FAST_MODEL_TIMEOUT_SECONDS = 10.0  # lecture en 1 à 6 s ; au-delà le modèle est figé, le suivant prend le relais
+BEST_MODEL_TIMEOUT_SECONDS = 25.0
 _DEPRECATED = ("2.5", "1.5", "2.0")  # versions retirées (404)
 
 
@@ -58,11 +60,14 @@ async def generate_vision_json(
         "generationConfig": {"responseMimeType": "application/json", "responseSchema": schema, "temperature": 0.1},
     }
     failures: List[str] = []
-    async with httpx.AsyncClient(timeout=25.0) as http_client:
+    async with httpx.AsyncClient() as http_client:
         for model_name in await _models(client, fast_first):
             url = f"{GEMINI_API_BASE_URL}/models/{model_name}:generateContent"
             try:
-                resp = await http_client.post(url, headers={"x-goog-api-key": client.api_key}, json=payload)
+                resp = await http_client.post(
+                    url, headers={"x-goog-api-key": client.api_key}, json=payload,
+                    timeout=FAST_MODEL_TIMEOUT_SECONDS if "lite" in model_name.lower() else BEST_MODEL_TIMEOUT_SECONDS,
+                )
             except Exception as exc:
                 logger.warning(f"[{tag}] Échec appel {model_name} : {exc}")
                 failures.append(f"{model_name} ({type(exc).__name__}: {exc})")
